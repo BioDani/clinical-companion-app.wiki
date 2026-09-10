@@ -1,6 +1,6 @@
 # Clinical Companion wiki
 
-Base documentation for **Clinical Companion**, the Agentic Frameworks lab product. Source: [architecture vision](https://github.com/ingjohnguerrero/agentic-frameworks/blob/main/FinalProject/Vision-de-arquitectura.md) (Spanish). This wiki is the English working copy.
+Base documentation for **Clinical Companion**, the Agentic Frameworks lab product.
 
 **Team:** Daniel Tejada, Elizeth Castellanos, John Guerrero. Runtime stack is **not closed**.
 
