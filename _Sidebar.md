@@ -1,0 +1,14 @@
+# Clinical Companion
+
+**Start**
+* [Home](Home)
+* [Pitch skeleton](Pitch-skeleton)
+
+**Why we are building this**
+* [Business problem](Business-problem)
+* [Objectives](Objectives)
+
+**Architecture vision**
+* [Context](Architecture-vision#context)
+* [Components](Architecture-vision#components)
+* [Deployment](Architecture-vision#deployment)
