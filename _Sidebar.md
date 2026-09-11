@@ -8,7 +8,6 @@
 * [Business problem](Business-problem)
 * [Milestones](Milestones)
 * [Product vision](Product-vision)
-* [Milestones](Milestones)
 
 **Architecture vision**
 * [Context](Architecture-vision#context)
