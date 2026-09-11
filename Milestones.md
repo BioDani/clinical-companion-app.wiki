@@ -4,11 +4,10 @@ The project will follow the **Disciplined Agile Delivery (DAD)** framework, stru
 
 #### Sprint 1 — Foundation: LLM + Single RAG Index
 **Goal:** Demonstrable increment combining the LLM with one RAG index, producing a cited answer to a user question.  
-
 **Deliverable:** End-to-end proof of concept validating retrieval-to-response traceability.
 
 #### Sprint 2 — Knowledge Base Expansion (Diet & Habits)
-**Goal:** Extend retrieval to two additional knowledge domains.
+**Goal:** Extend retrieval to two additional knowledge domains.  
 **Deliverable:** LLM integrated with RAG indices for Diet, Habits, and BMI, with cited responses across all three.
 
 #### Sprint 3 — Knowledge Base Expansion (Reference Literature)
