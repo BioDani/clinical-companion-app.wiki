@@ -6,7 +6,7 @@
 
 **Why we are building this**
 * [Business problem](Business-problem)
-* [Objectives](Objectives)
+* [Milestones](Milestones)
 * [Product vision](Product-vision)
 
 **Architecture vision**
