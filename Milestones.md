@@ -18,7 +18,7 @@ The project will follow the **[Discipline Agile Delivery (DAD)](https://www.pmi.
 **Goal:** Validate answer quality and architectural extensibility.  
 **Deliverables:**
 ≥90% of questions in the evaluation set are answered with at least one valid citation retrieved from the index.
-The knowledge curator can reindex at least two additional knowledge bases (e.g., diet/habits or reference papers) without modifying the conversation core, confirming the architecture supports independent content scaling.
+The knowledge curator can reindex at least two additional knowledge bases (e.g., diet/habits or reference papers) without modifying the conversation core, confirming the architecture supports independent content scaling.  
 _Milestone checkpoint: By the end of Sprint 4, the core retrieval-and-citation engine is validated for both accuracy and extensibility — establishing the technical foundation for the user-facing and evaluation layers built in Sprints 5–6._
 
 #### Sprint 5 — Chat User Interface
