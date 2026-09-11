@@ -7,6 +7,7 @@
 **Why we are building this**
 * [Business problem](Business-problem)
 * [Objectives](Objectives)
+* [Product vision](Product-vision)
 
 **Architecture vision**
 * [Context](Architecture-vision#context)
