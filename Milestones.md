@@ -3,7 +3,8 @@
 The project will follow the **Disciplined Agile Delivery (DAD)** framework, structured into 1-week sprints. Each sprint has a measurable goal, with architectural risks tracked and addressed against the Architecture Vision.
 
 #### Sprint 1 — Foundation: LLM + Single RAG Index
-**Goal:** Demonstrable increment combining the LLM with one RAG index, producing a cited answer to a user question.
+**Goal:** Demonstrable increment combining the LLM with one RAG index, producing a cited answer to a user question.  
+
 **Deliverable:** End-to-end proof of concept validating retrieval-to-response traceability.
 
 #### Sprint 2 — Knowledge Base Expansion (Diet & Habits)
