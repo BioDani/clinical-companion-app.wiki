@@ -10,7 +10,7 @@ Base documentation for **Clinical Companion**, the Agentic Frameworks lab produc
 | --- | --- |
 | [Pitch skeleton](Pitch-skeleton) | 5-minute kick-off pitch: use case, product goal, workloads, first increment |
 | [Business problem](Business-problem) | Problem the product is meant to change |
-| [Milestones](Milestones) | Milestones and deliverable for the 6-sprint cycle |
+| [Milestones](Milestones) | Milestones and deliverables for the 6-sprint cycle |
 | [Architecture vision](Architecture-vision) | Context, component, and deployment views (Lucidchart + PNG) |
 
 Architecture vision also covers risks, constraints, effort, context, domain, and technologies. Add those pages when the team needs them for implementation.
