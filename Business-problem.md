@@ -1,7 +1,12 @@
 # Business problem to solve
 
-People with (or at risk of) heart failure, and those who care for them, need to frame questions about diet, habits, and published evidence **before** the clinical visit, in an academic lab that must not use real medical records.
+Users seeking everyday health and wellness guidance currently face three recurring challenges:  
 
-Today that orientation is sought in search engines and generic language models: they mix uncited advice, blur the line between education and treatment, and do not connect disease-specific knowledge bases or risk models.
+* **Unreliable sources:** Health information available online is fragmented and often lacks verifiable evidence, making it difficult for users to distinguish credible guidance from speculation.  
 
-Clinical Companion offers a chat that retrieves evidence from specialty indexes, can invoke risk or habit models, cites sources, and holds back advice-like text until a clinical reviewer acts. It does not diagnose and it does not replace the physician.
+* **Lack of personalization:** General wellness content rarely accounts for an individual's specific conditions, predispositions, or habits, limiting its practical relevance.  
+
+* **Unclear boundaries between information and care:** Users often lack a reliable signal for when a lifestyle question can be self-managed versus when it warrants professional medical attention.  
+
+Clinical Companion is designed to close this gap by delivering personalized, traceable, and responsibly scoped guidance — positioned clearly as informational support, not medical care.
+
