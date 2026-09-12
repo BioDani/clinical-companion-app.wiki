@@ -7,8 +7,8 @@ Shared-vision document for leaving Inception (the *Stakeholder Vision* milestone
 | Product | Clinical Companion |
 | Organization / case | Agentic Frameworks laboratory (course use case: conversational health guidance) |
 | Team | Daniel Tejada, Elizeth Castellanos, John Edwin Guerrero |
-| Version | 0.1 |
-| Date | 2026-09-11 |
+| Version | 0.3 |
+| Date | 2026-09-12 |
 | Phase | Inception |
 
 ---
@@ -141,43 +141,68 @@ The map, when created, should make evident: (1) app-user journey — share conte
 
 ### 4.7 Initial product backlog
 
-*Course: step three.* Prioritizable list, stable IDs, short titles. Use *As a / I want / so that* when detail already exists (as in the Jira example). Treat this as a DAD *work item list* later if spikes, defects, or technical work are added.
+*Course: step three.* Prioritizable list, stable IDs, short titles. The CC rows below are the DAD *work item list*: **epics**, **enablers**, and one **NFR** that is absorbed into story acceptance. They are not INVEST-ready user stories. Decomposed stories with INVEST and Gherkin live on the [Backlog](Backlog) page.
 
-Order below follows the release plan: foundation first, then knowledge expansion, then UI and evaluation. Sprint 1 items are marked.
+Order follows the release plan: foundation first, then knowledge expansion, then UI and evaluation.
 
-| ID | Title | As a | I want | So that | Notes |
-| --- | --- | --- | --- | --- | --- |
-| CC01 | Select and implement the LLM | team | choose and wire an LLM for class (e.g. Hugging Face Inference) | the companion can plan/synthesize answers | Sprint 1 |
-| CC02 | Configure the development environment | team | a runnable, isolated (Docker) workspace | increments can be built and demoed | Sprint 1 |
-| CC03 | Curate medical information for the first index | health specialist | select open guidelines/papers for one knowledge base | RAG has a credible corpus | Sprint 1 |
-| CC04 | Implement RAG | app user | answers grounded in retrieved chunks | I get a cited, non-generic reply | Sprint 1; first increment = chat + one RAG + citation |
-| CC05 | Ask questions about health and good habits | app user | ask about diet, exercise, and habits in chat | I get evidence-based guidance | Epic |
-| CC06 | Share health condition and habits | app user | optionally provide personal context | answers are relevant to me | Optional context; no PHI pipeline |
-| CC07 | Provide evidence-based information with indexes | app user | see sources on every response | I can trust and verify the answer | NFR |
-| CC08 | Persistent conversation memory | app user | keep thread context in one session | follow-up questions stay coherent | In-scope; session-scoped |
-| CC09 | Calculate BMI | app user | compute BMI from data I share | I have a basic wellbeing indicator | Later increment |
-| CC10 | Knowledge bases: diet and habits | health specialist | RAG indices for Diet, Habits, and BMI | cited answers cover those domains | Sprint 2 |
-| CC11 | Knowledge bases: reference literature | health specialist | index scientific/reference papers | retrieval works on more technical content | Sprint 3 |
-| CC12 | Ingest and chunk data | health specialist | ingest, chunk, embed, and index sources | new material is retrievable | Workload |
-| CC13 | Remove outdated information | health specialist | drop stale sources from the index | users are not guided by obsolete content | Epic |
-| CC14 | Reindex additional knowledge bases | knowledge curator | add ≥2 KBs without changing the chat core | content scales independently | Sprint 4 extensibility |
-| CC15 | Chat user interface | app user | a functional web chat | I can talk to the companion end to end | Sprint 5 (PoC chat may appear earlier) |
-| CC16 | Synthesize and stylize the final response | app user | a readable, cited answer | jargon does not block understanding | LLM synthesize/evaluate |
-| CC17 | Write and iterate specialist responses | health specialist | draft and refine answers until they meet quality | users receive accurate guidance | HITL / later sprints |
-| CC18 | Evaluate responses (accuracy, citations, escalation) | health specialist | systematic, repeatable assessment | quality holds as the corpus grows | Sprint 6 evaluator |
-| CC19 | LLM evaluation metrics | team | citation and quality metrics on an eval set | Sprint 4 ≥90% cited-answer bar is measurable | Sprint 4 / 6 |
-| CC20 | Observability | team | traces, evals, golden datasets, run logs | answer quality and safety can be monitored | In-scope |
-| CC21 | Conversation history | team | save conversation data and history | sessions can be audited and evaluated | Privacy constraints apply |
-| CC22 | Privacy and regulation | team / app user | handling that matches the privacy policy | optional health context is not misused | HIPAA/GDPR-style; no PHI pipeline |
-| CC23 | Agent harness / sandbox | team | documented harness and Docker isolation | agent development stays repeatable and contained | Backlog |
-| CC24 | Optional specialized model | team | health-risk or habit classifier as a tool | later personalization beyond RAG | After Sprint 1 |
-| CC25 | Train model on available datasets | team | optional model trained on public/synthetic data | risk/habit scoring is available | Out of first increment; no real PHI |
+#### Epics
+
+| Epic | Title | Personas | Source items | Stories |
+| --- | --- | --- | --- | --- |
+| [E01](Backlog#e01--conversational-health-guidance-cc05-cc16) | Conversational health guidance | App user | CC05, CC16 | [US-E01-01 … 03](Backlog#e01--conversational-health-guidance-cc05-cc16) |
+| [E02](Backlog#e02--optional-personal-health-context-cc06-cc22) | Optional personal health context | App user | CC06, CC22 | [US-E02-01 … 03](Backlog#e02--optional-personal-health-context-cc06-cc22) |
+| [E03](Backlog#e03--cited-rag-retrieval-cc04-cc07) | Cited RAG retrieval | App user | CC04, CC07 | [US-E03-01 … 03](Backlog#e03--cited-rag-retrieval-cc04-cc07) |
+| [E04](Backlog#e04--knowledge-base-lifecycle-cc03-cc10cc14) | Knowledge-base lifecycle | Health specialist, knowledge curator | CC03, CC10, CC11, CC12, CC13, CC14 | [US-E04-01 … 05](Backlog#e04--knowledge-base-lifecycle-cc03-cc10cc14) |
+| [E05](Backlog#e05--bmi-wellbeing-indicator-cc09) | BMI wellbeing indicator | App user | CC09 | [US-E05-01, US-E05-02](Backlog#e05--bmi-wellbeing-indicator-cc09) |
+| [E06](Backlog#e06--web-chat-and-session-memory-cc15-cc08) | Web chat and session memory | App user | CC15, CC08 | [US-E06-01 … 03](Backlog#e06--web-chat-and-session-memory-cc15-cc08) |
+| [E07](Backlog#e07--answer-quality-and-evaluation-cc17cc19) | Answer quality and evaluation | Health specialist | CC17, CC18, CC19 | [US-E07-01 … 03](Backlog#e07--answer-quality-and-evaluation-cc17cc19) |
+| [E08](Backlog#e08--observability-and-conversation-history-cc20-cc21) | Observability and conversation history | Team / specialist | CC20, CC21 | [US-E08-01, US-E08-02](Backlog#e08--observability-and-conversation-history-cc20-cc21) |
+
+#### Work item list (stable CC IDs)
+
+| ID | Title | Type | Epic | Notes |
+| --- | --- | --- | --- | --- |
+| CC01 | Select and implement the LLM | Enabler | — | Sprint 1; Hugging Face Inference is enough for class |
+| CC02 | Configure the development environment | Enabler | — | Sprint 1; Docker isolation |
+| CC03 | Curate medical information for the first index | Epic slice | E04 | Sprint 1; open guidelines/papers only |
+| CC04 | Implement RAG | Epic | E03 | Sprint 1; first increment = chat + one RAG + citation |
+| CC05 | Ask questions about health and good habits | Epic | E01 | Split on [Backlog](Backlog); was a single backlog row |
+| CC06 | Share health condition and habits | Epic | E02 | Optional context; no PHI pipeline |
+| CC07 | Provide evidence-based information with indexes | NFR | E03 | Acceptance of US-E03-02, not a standalone story |
+| CC08 | Persistent conversation memory | Epic slice | E06 | Session-scoped only |
+| CC09 | Calculate BMI | Epic | E05 | Later increment |
+| CC10 | Knowledge bases: diet and habits | Epic slice | E04 | Sprint 2 |
+| CC11 | Knowledge bases: reference literature | Epic slice | E04 | Sprint 3 |
+| CC12 | Ingest and chunk data | Epic slice | E04 | Ingest + chunk + embed + index |
+| CC13 | Remove outdated information | Epic | E04 | Split on [Backlog](Backlog); was a single backlog row |
+| CC14 | Reindex additional knowledge bases | Epic slice | E04 | Sprint 4 extensibility |
+| CC15 | Chat user interface | Epic | E06 | Sprint 5 (PoC chat may appear earlier) |
+| CC16 | Synthesize and stylize the final response | Epic slice | E01 | LLM synthesize |
+| CC17 | Write and iterate specialist responses | Epic slice | E07 | HITL / later sprints |
+| CC18 | Evaluate responses (accuracy, citations, escalation) | Epic | E07 | Sprint 6 evaluator |
+| CC19 | LLM evaluation metrics | Epic slice | E07 | Sprint 4 / 6; ≥90% cited-answer bar |
+| CC20 | Observability | Epic | E08 | Traces, evals, golden datasets, run logs |
+| CC21 | Conversation history | Epic slice | E08 | Privacy constraints apply |
+| CC22 | Privacy and regulation | Epic slice | E02 | HIPAA/GDPR-style; no PHI pipeline |
+| CC23 | Agent harness / sandbox | Enabler | — | Repeatable, contained agent development |
+| CC24 | Optional specialized model | Enabler | — | After Sprint 1; not split into USs this cycle |
+| CC25 | Train model on available datasets | Enabler | — | Public/synthetic data only; out of first increment |
+
+**Enablers (not user stories):** CC01, CC02, CC23, CC24, CC25. They enable delivery; they are not split with INVEST/Gherkin here.
 
 **Explicitly out of backlog (this cycle):** diagnosis or treatment; EHR/hospital integration; wearables/real-time monitoring; auto-sending treatment content without human review; multi-language; native mobile apps.
 
-### 4.8 Work-management strategy
+### 4.8 User stories
 
-Scrum product backlog inside DAD: 1-week sprints, each with a measurable goal. Architectural risks are tracked against the Architecture Vision. Change is accepted by reordering the backlog; Sprint 1 stays the thinnest slice (LLM + one RAG + cited answer). Tooling for the work item list is not named in the brief (Jira or equivalent is acceptable).
+**See: [Backlog](Backlog).**
+
+The eight epics in §4.7 are split there into 24 INVEST user stories with Gherkin acceptance criteria. This vision keeps the epic and work-item index only.
+
+Sprint 1 thin slice: enablers CC01–CC02 plus [US-E03-01](Backlog#us-e03-01-get-an-answer-grounded-in-retrieved-chunks), [US-E03-02](Backlog#us-e03-02-see-source-citations-on-every-answer), and [US-E01-01](Backlog#us-e01-01-ask-about-diet-exercise-and-habits).
+
+### 4.9 Work-management strategy
+
+Scrum product backlog inside DAD: 1-week sprints, each with a measurable goal. Architectural risks are tracked against the Architecture Vision. Change is accepted by reordering epics and stories on the [Backlog](Backlog); Sprint 1 stays the thinnest slice (enablers CC01–CC02 + US-E03-01/US-E03-02 + US-E01-01). Tooling for the work item list is not named in the brief (Jira or equivalent is acceptable).
 
 ---
 
