@@ -12,7 +12,7 @@ The project will follow the **[Discipline Agile Delivery (DAD)](https://www.pmi.
 
 #### Sprint 3 — Knowledge Base Expansion (Reference Literature)
 **Goal:** Incorporate scientific/reference material into the retrieval layer.  
-**Deliverable:** LLM integrated with RAG indices for BMI and Reference Papers, validating retrieval quality across more technical content.
+**Deliverable:** LLM integrated with RAG indices for Reference Papers, validating retrieval quality across more technical content.
 
 #### Sprint 4 — Accuracy & Evaluator Milestone (~4 weeks from kickoff)
 **Goal:** Validate answer quality and architectural extensibility. And establish ongoing quality assurance.  
