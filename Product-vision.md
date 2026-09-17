@@ -1,11 +1,11 @@
 # Product vision
 
-Shared-vision document for leaving Inception (the *Stakeholder Vision* milestone). It combines the [DAD Inception process goals](https://www.pmi.org/disciplined-agile/inception-goals) with the course flow: product-owner interview → user story map → initial product backlog ([scope example](https://misw-4201-procesosdesarrolloagil.github.io/mt2_procesos_guias_proyecto/semanas/inception/semana2/s2_ejemplo_alcance)).
+Shared-vision document for leaving Inception (the *Stakeholder Vision* milestone). It follows the [DAD Inception process goals](https://www.pmi.org/disciplined-agile/inception-goals): product-owner interview → user story map → initial product backlog.
 
 | Field | Value |
 | --- | --- |
 | Product | Clinical Companion |
-| Organization / case | Agentic Frameworks laboratory (course use case: conversational health guidance) |
+| Organization / case | Clinical Companion (conversational health guidance) |
 | Team | Daniel Tejada, Elizeth Castellanos, John Edwin Guerrero |
 | Version | 0.3 |
 | Date | 2026-09-12 |
@@ -47,11 +47,11 @@ The vision is viable for Construction when:
 
 *DAD: Align with Enterprise Direction.* Constraints and assets the product cannot ignore (policies, existing systems, brand, security, data).
 
-- Academic / laboratory product: greenfield; no inherited clinical core or hospital systems to wrap.
+- Greenfield product: no inherited clinical core or hospital systems to wrap.
 - Open guidelines and papers only for knowledge bases; no real patient records for ingest or training. Pitch constraint: **no PHI pipeline**.
 - User-provided health context (optional) must follow applicable data-protection rules (e.g. HIPAA/GDPR depending on target market), including anonymization/handling of any personal health data used for training or evaluation.
 - Product copy must state that the system is **not a diagnostic device** and does not replace a physician.
-- Inference for class: Hugging Face Inference is sufficient; GPU only if embeddings or models run locally.
+- Inference: Hugging Face Inference is sufficient; GPU only if embeddings or models run locally.
 - Must-have tools: RAG retriever now; specialized health-risk or habit classifier later. Human-in-the-loop, extra knowledge bases, router, and evaluator are later sprints — not Sprint 1.
 
 ---
@@ -75,11 +75,11 @@ Named on the project plan. DAD role split is not assigned in the brief.
 
 ## 4. Explore scope
 
-*DAD: Explore Scope.* Understand *just enough* of what stakeholders want so Construction can start with realistic expectations. The course works this in three steps.
+*DAD: Explore Scope.* Understand *just enough* of what stakeholders want so Construction can start with realistic expectations. Scope is explored in three steps.
 
 ### 4.1 Product-owner interview
 
-*Course: step one.* Transcript or synthesis of the conversation (motivation, profiles, features, business rules, notifications, reports). Do not fill this with a sample case.
+*Step one.* Transcript or synthesis of the conversation (motivation, profiles, features, business rules, notifications, reports). Do not fill this with a sample case.
 
 **Participants:** Project team (Daniel Tejada, Elizeth Castellanos, John Edwin Guerrero)  
 **Date:** 2026-09 (kick-off / pitch; Clinical Companion Project brief)
@@ -133,7 +133,7 @@ Give a non-specialist a cited, optionally personalized answer about diet, exerci
 
 ### 4.6 User story map
 
-*Course: step two.* Activities (horizontal) × stories (vertical) by profile. Link a Miro/board or embed an image. If there is no map yet, leave this block empty.
+*Step two.* Activities (horizontal) × stories (vertical) by profile. Link a Miro/board or embed an image. If there is no map yet, leave this block empty.
 
 **See:** pending (not in the Clinical Companion Project brief)
 
@@ -141,7 +141,7 @@ The map, when created, should make evident: (1) app-user journey — share conte
 
 ### 4.7 Initial product backlog
 
-*Course: step three.* Prioritizable list, stable IDs, short titles. The CC rows below are the DAD *work item list*: **epics**, **enablers**, and one **NFR** that is absorbed into story acceptance. They are not INVEST-ready user stories. Decomposed stories with INVEST and Gherkin live on the [Backlog](Backlog) page.
+*Step three.* Prioritizable list, stable IDs, short titles. The CC rows below are the DAD *work item list*: **epics**, **enablers**, and one **NFR** that is absorbed into story acceptance. They are not INVEST-ready user stories. Decomposed stories with INVEST and Gherkin live on the [Backlog](Backlog) page.
 
 Order follows the release plan: foundation first, then knowledge expansion, then UI and evaluation.
 
@@ -162,7 +162,7 @@ Order follows the release plan: foundation first, then knowledge expansion, then
 
 | ID | Title | Type | Epic | Notes |
 | --- | --- | --- | --- | --- |
-| CC01 | Select and implement the LLM | Enabler | — | Sprint 1; Hugging Face Inference is enough for class |
+| CC01 | Select and implement the LLM | Enabler | — | Sprint 1; Hugging Face Inference is sufficient |
 | CC02 | Configure the development environment | Enabler | — | Sprint 1; Docker isolation |
 | CC03 | Curate medical information for the first index | Epic slice | E04 | Sprint 1; open guidelines/papers only |
 | CC04 | Implement RAG | Epic | E03 | Sprint 1; first increment = chat + one RAG + citation |
@@ -212,7 +212,7 @@ Scrum product backlog inside DAD: 1-week sprints, each with a measurable goal. A
 
 **See architecture vision:** [FinalProject/Vision-de-arquitectura.md](../Vision-de-arquitectura.md)
 
-Greenfield build (not an extension of a clinical system). Prove retrieval-to-response traceability first (one vector index + LLM), then independent knowledge bases, then chat UI and an evaluator. Early risks to prove: citations actually come from retrieved chunks; conversation core stays decoupled from ingest/reindex; class-scale inference (Hugging Face) is enough without a local GPU requirement.
+Greenfield build (not an extension of a clinical system). Prove retrieval-to-response traceability first (one vector index + LLM), then independent knowledge bases, then chat UI and an evaluator. Early risks to prove: citations actually come from retrieved chunks; conversation core stays decoupled from ingest/reindex; Hugging Face Inference is enough without a local GPU requirement.
 
 ---
 
@@ -227,7 +227,7 @@ Cadence: **1-week sprints**. First user-facing “foundation” is Sprint 1; Acc
 | Stakeholder Vision | Initial vision and scope agreed | This document + (pending) story map + backlog | 2026-09-11 |
 | Proven Architecture | Retrieval-to-response traceability; extensible indexes | Sprint 1 PoC; Sprint 4: ≥90% cited answers + reindex ≥2 KBs without changing chat core | ~4 weeks from kickoff (end of Sprint 4) |
 | Sufficient Functionality | User-facing conversation with cited answers | Sprint 5 chat UI on LLM + RAG core | Sprint 5 |
-| Production Ready (lab) | Repeatable quality/safety assessment | Sprint 6 evaluator (accuracy, citation validity, escalation) | Sprint 6 |
+| Production Ready | Repeatable quality/safety assessment | Sprint 6 evaluator (accuracy, citation validity, escalation) | Sprint 6 |
 
 Sprint goals (from the project plan):
 
@@ -249,7 +249,7 @@ Sprint goals (from the project plan):
 - **What:** Retrieval quality and citation validity on a golden/eval set; later, escalation correctness and UI conversation flow. Sprint 4 bar: ≥90% of eval questions have at least one valid citation from the index.
 - **Who:** Team during Construction; health specialist / curator as judge of source quality; evaluator component from Sprint 6 for repeatable checks.
 - **How:** Eval set with citation checks; traces and run logs; no PHI in test corpora (public/synthetic/open papers only).
-- **Environments:** Isolated/sandbox (Docker); Hugging Face Inference for class-scale LLM/embeddings unless models run locally.
+- **Environments:** Isolated/sandbox (Docker); Hugging Face Inference for LLM/embeddings unless models run locally.
 - Full test-strategy document: pending (`FinalProject/templates/Test-strategy.md` when filled).
 
 ---
@@ -258,7 +258,7 @@ Sprint goals (from the project plan):
 
 *DAD: Secure Funding.* What is being funded (Inception vs Construction), cost/schedule assumptions, and open questions for the sponsor.
 
-Academic laboratory cycle, not a commercial budget. Construction is six 1-week sprints after this Inception snapshot. Cost assumption: team of three; class-scale inference (Hugging Face) to avoid GPU spend. Open questions: target market for HIPAA vs GDPR wording; whether HITL review is required before any advice-like output in this cycle (pitch: later sprints; out of scope forbids automatic treatment content without human review).
+Six-sprint construction cycle after this Inception snapshot, not a commercial budget. Cost assumption: team of three; Hugging Face Inference to avoid GPU spend. Open questions: target market for HIPAA vs GDPR wording; whether HITL review is required before any advice-like output in this cycle (pitch: later sprints; out of scope forbids automatic treatment content without human review).
 
 ---
 
@@ -272,8 +272,8 @@ Typical Inception output ([coaching inception](https://www.pmi.org/disciplined-a
 | R2 | Education vs care boundary is unclear in prompts/UI | Product treated as a diagnostic device | Disclaimers; out-of-scope diagnosis/treatment; no automatic treatment content without review |
 | R3 | Sprint 1 scope includes router, multiple KBs, NN tools, HITL, evaluator | No demo in one week | First increment = chat + one RAG + cited answer only |
 | R4 | Ingest/index coupled to conversation core | Cannot reindex extra KBs without rewriting chat | Separate knowledge-base indexes; Sprint 4 extensibility goal |
-| R5 | Real PHI or EHR-like data enters ingest or logs | Regulatory and ethical failure of the lab | Open sources only; no PHI pipeline; session data handling under privacy policy |
-| R6 | User-story map and DAD roles still missing | Stakeholder Vision incomplete for the course checklist | Map in a later Inception session; assign PO / Architecture Owner / Team Lead |
+| R5 | Real PHI or EHR-like data enters ingest or logs | Regulatory and ethical failure | Open sources only; no PHI pipeline; session data handling under privacy policy |
+| R6 | User-story map and DAD roles still missing | Stakeholder Vision incomplete | Map in a later Inception session; assign PO / Architecture Owner / Team Lead |
 
 ---
 

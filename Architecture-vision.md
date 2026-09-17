@@ -67,7 +67,7 @@ UML component diagram: packages, tabbed components, dashed open-arrow dependency
 
 **First increment:** Chat UI + trivial routing + one heart-failure RAG + cited synthesis. The rest is added by sprint.
 
-Course practice (not stakeholder objectives): routing, ReAct-style loop, orchestrator–workers fusion, evaluate–optimize, HITL gate, optional specialist handoff, workflow as a graph. Candidate frameworks (undecided): LangGraph or another graph; LlamaIndex or Haystack for RAG; HF Inference for the LLM.
+Delivery practices (not stakeholder objectives): routing, ReAct-style loop, orchestrator–workers fusion, evaluate–optimize, HITL gate, optional specialist handoff, workflow as a graph. Candidate frameworks (undecided): LangGraph or another graph; LlamaIndex or Haystack for RAG; HF Inference for the LLM.
 
 ## Deployment
 
@@ -80,7 +80,7 @@ Course practice (not stakeholder objectives): routing, ReAct-style loop, orchest
 | **View** | Allocation / Deployment |
 | **Model** | Deployment |
 
-UML deployment: 3D nodes `«device»` / `«executionEnvironment»`, deployed components inside, `«HTTPS»` paths. Cloud provider is named only where the course already uses it (Hugging Face Inference).
+UML deployment: 3D nodes `«device»` / `«executionEnvironment»`, deployed components inside, `«HTTPS»` paths. Cloud provider is named only where already in use (Hugging Face Inference).
 
 ![Clinical Companion — deployment model](assets/deployment-model.png)
 

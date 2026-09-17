@@ -1,6 +1,6 @@
 # Clinical Companion wiki
 
-Base documentation for **Clinical Companion**, the Agentic Frameworks lab product.
+Base documentation for **Clinical Companion**.
 
 **Team:** Daniel Tejada, Elizeth Castellanos, John Guerrero. Runtime stack is **not closed**.
 
