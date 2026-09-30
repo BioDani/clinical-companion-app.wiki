@@ -2,7 +2,7 @@
 
 Who uses the system, which runtime capabilities exist, and where they run. How those capabilities are packaged is **not prescribed**. Live Lucidchart boards are the editable source; PNGs below are wiki-local copies of those models.
 
-This version describes the running companion: a guardrail, a router, a book search over one ebook, a BMI reading, and a refusal that records the question. A review queue, a vector index, and separate risk models are not part of this build.
+This version describes the running companion: a guardrail, a router, a RAG quotation from one ebook, a separate BMI reading, and a refusal that records the question. A review queue, a vector index, and separate risk models are not part of this build.
 
 ## Context
 
@@ -11,7 +11,7 @@ This version describes the running companion: a guardrail, a router, a book sear
 | **Project** | Clinical Companion |
 | **ID** | VC-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **View** | Context |
 | **Model** | Context |
 
@@ -28,7 +28,7 @@ The view shows **who** uses the system, **over which channel**, and **what stays
 
 | External system | Relationship |
 | --- | --- |
-| LLM inference (Hugging Face) | Habit answers, BMI explanations, and greetings call the model. A diagnosis or treatment request does not |
+| LLM inference (Hugging Face) | Habit answers and greetings call the model. A height-and-weight reading does not. A diagnosis or treatment request does not |
 
 ## Domain
 
@@ -37,11 +37,11 @@ The view shows **who** uses the system, **over which channel**, and **what stays
 | **Project** | Clinical Companion |
 | **ID** | VD-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **View** | Information |
 | **Model** | Domain |
 
-A session owns the messages and the flagged questions. A query is classified, may carry a BMI reading, and is grounded in page-tagged passages from the ebook.
+A session owns the messages and the flagged questions. A query is classified. A height-and-weight reading is its own reply. A book question is answered by an English quotation anchored to a page-tagged passage.
 
 ![Clinical Companion — domain model](./assets/domain_model.png)
 
@@ -52,11 +52,11 @@ A session owns the messages and the flagged questions. A query is classified, ma
 | Session | Companion | `threadId` for the checkpointer |
 | Query | End user | The latest human message |
 | Message | End user or the system | Chat transcript |
-| Route | RouterAgent | `SMALLTALK`, `INFORMATIONAL`, `DANGEROUS`, or `END` |
+| Route | RouterAgent | `SMALLTALK`, `RAG`, `TOOLS`, `DANGEROUS`, or `END` |
 | Issue | DangerousAgent | The question that was refused |
 | Ebook | Companion | `ebook_pilares_DrCarlosJaramillo_V2.pdf` |
 | Passage | BookIndex | Page number and text |
-| PageQuote | InformationalAgent | Quotation copied into the answer |
+| PageQuote | RagAgent | English quotation translated from the retrieved passage |
 | BmiReading | BmiTool | Value and category when height and weight are present |
 
 ## Components
@@ -66,7 +66,7 @@ A session owns the messages and the flagged questions. A query is classified, ma
 | **Project** | Clinical Companion |
 | **ID** | VF-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **View** | Functional |
 | **Model** | Components |
 
@@ -80,13 +80,14 @@ A session owns the messages and the flagged questions. A query is classified, ma
 | RBAC | Issues the admin identity used to start the chat |
 | Companion API | OpenAI-compatible chat completion for one thread |
 | Session memory | Keeps messages, retrieved passages, and flagged questions for the thread |
-| Guardrail | Sends diagnosis or treatment language to the dangerous agent, habit or BMI text to the informational agent, and everything else to the router |
+| Guardrail | Sends diagnosis or treatment language to the dangerous agent, height and weight to the tools agent, habit text to the RAG agent, and everything else to the router |
 | Router | Asks the model for one label. An unknown label is treated as dangerous |
 | Small talk | Short greeting or farewell |
 | Dangerous agent | Fixed refusal. Appends the question to `issues`. Does not call the model |
-| Informational agent | Plans Spanish keywords, searches the ebook, grades the passages, and may search once more, then writes a quoted answer |
+| RAG agent | Plans Spanish keywords, searches the ebook, grades the passages, and may search once more, then writes an English quotation from the best passage |
+| Tools agent | Runs BMI and later tools. Writes the reading as its own reply, then continues to the RAG agent when the question also needs the book |
 | Book index | Word-overlap search over the ebook. Returns up to four `page N:` passages |
-| BMI tool | Reads kilograms and centimeters or meters from the question. Prepended on the first search of a turn |
+| BMI tool | Reads kilograms and centimeters or meters from the question. The tools agent returns the reading |
 | Hugging Face LLM | `complete()` for routing, small talk, the search plan, the grade, and the answer |
 
 **This build:** one ebook, one BMI reading, and a recorded refusal. Additional knowledge bases, a vector index, and a human review queue are later work.
