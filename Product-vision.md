@@ -210,7 +210,7 @@ Scrum product backlog inside DAD: 1-week sprints, each with a measurable goal. A
 
 *DAD: Identify Architecture Strategy.* Do not develop context, domain, component, or deployment models here.
 
-**See architecture vision:** [FinalProject/Vision-de-arquitectura.md](../Vision-de-arquitectura.md)
+**See architecture vision:** [Architecture vision](Architecture-vision) (C4 models of the running app). The earlier course draft is [Vision-de-arquitectura.md](../Vision-de-arquitectura.md).
 
 Greenfield build (not an extension of a clinical system). Prove retrieval-to-response traceability first (one vector index + LLM), then independent knowledge bases, then chat UI and an evaluator. Early risks to prove: citations actually come from retrieved chunks; conversation core stays decoupled from ingest/reindex; Hugging Face Inference is enough without a local GPU requirement.
 

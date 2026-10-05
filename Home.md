@@ -2,7 +2,7 @@
 
 Base documentation for **Clinical Companion**.
 
-**Team:** Daniel Tejada, Elizeth Castellanos, John Guerrero. Runtime stack is **not closed**.
+**Team:** Daniel Tejada, Elizeth Castellanos, John Guerrero. The running stack is the Docker Compose project in `FinalProject/app`: Open WebUI, the LangGraph agent, and RBAC.
 
 ## Start here
 
@@ -11,6 +11,6 @@ Base documentation for **Clinical Companion**.
 | [Pitch skeleton](Pitch-skeleton) | 5-minute kick-off pitch: use case, product goal, workloads, first increment |
 | [Business problem](Business-problem) | Problem the product is meant to change |
 | [Milestones](Milestones) | Milestones and deliverables for the 6-sprint cycle |
-| [Architecture vision](Architecture-vision) | Context, component, and deployment views (Lucidchart + PNG) |
+| [Architecture vision](Architecture-vision) | C4 context, container, component, and deployment views (Mermaid + Lucidchart PNG) |
 
 Architecture vision also covers risks, constraints, effort, context, domain, and technologies. Add those pages when the team needs them for implementation.

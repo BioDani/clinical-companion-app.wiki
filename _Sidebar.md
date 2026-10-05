@@ -12,5 +12,7 @@
 
 **Architecture vision**
 * [Context](Architecture-vision#context)
+* [Containers](Architecture-vision#containers)
+* [Domain](Architecture-vision#domain)
 * [Components](Architecture-vision#components)
 * [Deployment](Architecture-vision#deployment)
