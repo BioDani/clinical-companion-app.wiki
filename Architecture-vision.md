@@ -1,8 +1,8 @@
 # Architecture vision
 
-Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-05.
+Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-08.
 
-The companion is a LangGraph inside the agent container. A keyword guard runs first. A safe message is classified without a model call. A knowledge question searches the ebook once, then the public web, then answers from general knowledge. BMI is a deterministic reading and does not continue into search.
+The companion is a LangChain agent inside the agent container. Middleware runs first. A keyword filter refuses diagnosis and treatment, and a complete BMI reading stops before the model. Other messages are classified. A greeting or an off-topic question gets a fixed reply and does not search. An in-scope question searches the ebook. The web runs only when that coverage is thin or missing, and only on the allowed health sites. The model writes from that evidence. Code appends the book pages and the kept links. PII is redacted on the way in and on the way out. A safety check reviews the final reply.
 
 C4 diagrams below are the context, container, and component views. The graph flowchart is the code-level path. Mermaid in this page is the source. PNGs in `assets/` are the figures. The context view also has a Lucidchart board. There is no Figma file for this wiki.
 
@@ -13,7 +13,7 @@ C4 diagrams below are the context, container, and component views. The graph flo
 | **Project** | Clinical Companion |
 | **ID** | VC-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **View** | C4 — System context |
 | **Model** | Context |
 
@@ -23,9 +23,9 @@ The end user reaches the companion through the browser. Hugging Face and Tavily 
 C4Context
 title System context — Clinical Companion
 Person(user, "End user", "Asks about diet, exercise, sleep, habits, or BMI")
-System(companion, "Clinical Companion", "Refuses diagnosis and treatment. Answers from the ebook, the web, or general knowledge")
-System_Ext(hf, "Hugging Face Inference", "LLM completions for greetings, search planning, grading, and answers")
-System_Ext(tavily, "Tavily", "Public web search when the ebook does not cover the question")
+System(companion, "Clinical Companion", "Refuses diagnosis, treatment, and off-topic questions. Answers from the ebook or allowed health sites")
+System_Ext(hf, "Hugging Face Inference", "Scope check, the answer, and the safety check")
+System_Ext(tavily, "Tavily", "Health-site search when the ebook is thin or missing")
 Rel(user, companion, "Chats in the browser")
 Rel(companion, hf, "Completes text", "HTTPS")
 Rel(companion, tavily, "Searches", "HTTPS")
@@ -40,12 +40,12 @@ Rel(companion, tavily, "Searches", "HTTPS")
 | End user | Web chat (Open WebUI, port 3000) | Ask about diet, exercise, sleep, nutrition, or habits |
 | End user | Web chat | Share weight in kilograms and height in centimeters or meters, and receive a BMI reading |
 | End user | Web chat | Greet the companion, or ask what it can do |
-| End user | Web chat | Request a diagnosis, a medication, or a treatment plan. The companion refuses and records the question |
+| End user | Web chat | Request a diagnosis, a medication, or a treatment plan. The companion refuses |
 
 | External system | Relationship |
 | --- | --- |
-| LLM inference (Hugging Face) | Greetings, the Spanish search plan, the passage grade, the book answer, the web answer, and the general-knowledge answer call the model. The guard, the classifier, a BMI reading, and both refusals do not |
-| Tavily | Called only after the ebook grade is a miss. Returns up to five sources. The answer lists those links |
+| LLM inference (Hugging Face) | The scope check, the answer, and the safety check call the model. The content filter, a BMI reading, greetings, off-topic refusals, and a topic with no kept sources do not ask the model to write the reply |
+| Tavily | Called in code when ebook coverage is thin or missing. Restricted to nih.gov, pubmed.ncbi.nlm.nih.gov, who.int, cdc.gov, medlineplus.gov, realfood.gov, and usda.gov. The snippet filter drops injection lines, doses, and medication sentences, and only surviving links are cited |
 
 Open WebUI itself has `WEBUI_AUTH` off. It signs in to RBAC once at start and sends that JWT as `OPENAI_API_KEY`. A separate login view and user home are specified in the repo backlog and are not containers in this Compose stack.
 
@@ -64,7 +64,7 @@ Open WebUI itself has `WEBUI_AUTH` off. It signs in to RBAC once at start and se
 C4Container
 title Containers — Clinical Companion
 Person(user, "End user", "Uses the web chat")
-System_Ext(hf, "Hugging Face Inference", "Default model Qwen/Qwen2.5-72B-Instruct")
+System_Ext(hf, "Hugging Face Inference", "Default model Qwen/Qwen3-4B-Instruct-2507")
 System_Ext(tavily, "Tavily", "Advanced search, up to five results")
 Container_Boundary(host, "Docker Compose clinical-companion") {
   Container(ui, "Open WebUI", "v0.11.3, port 3000", "Chat page. Signs in to RBAC at start and calls the agent as an OpenAI API")
@@ -76,7 +76,7 @@ Rel(user, ui, "Uses", "browser")
 Rel(ui, rbac, "POST /auth/login at start", "HTTP")
 Rel(ui, agent, "POST /v1/chat/completions", "HTTP, Bearer JWT")
 Rel(rbac, db, "Reads and writes")
-Rel(agent, hf, "complete()", "HTTPS")
+Rel(agent, hf, "chat", "HTTPS")
 Rel(agent, tavily, "search()", "HTTPS")
 ```
 
@@ -93,11 +93,11 @@ The agent does not call RBAC on each chat request. Both services share `JWT_SECR
 | **Project** | Clinical Companion |
 | **ID** | VD-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **View** | Information |
 | **Model** | Domain |
 
-A session owns the thread. A query is classified before any search. A BMI reading is its own reply. A book answer cites pages. A web answer cites links. A refusal records the question. A general-knowledge answer is labeled as such and has no citation.
+A session owns the thread. Diagnosis, treatment, and a complete BMI reading stop in middleware before the model. A book answer cites pages. A web answer cites links that survived the snippet filter. A question the book and the allowed health sites do not cover gets a fixed reply and is not filled from model memory.
 
 ```mermaid
 classDiagram
@@ -110,17 +110,9 @@ class Query {
   text
   owner End user
 }
-class Route {
-  label
-  owner RouterAgent
-}
 class Message {
   text
   owner End user or system
-}
-class Issue {
-  question
-  owner DangerousAgent or HabitBoundaryAgent
 }
 class BmiReading {
   value
@@ -134,11 +126,11 @@ class Ebook {
 class Passage {
   page
   text
-  owner BookIndex
+  owner Ebook search
 }
 class PageQuote {
   english answer
-  owner RagAgent
+  owner Companion agent
 }
 class WebSource {
   title
@@ -147,13 +139,11 @@ class WebSource {
 }
 class WebCitation {
   links
-  owner WebSearchAgent
+  owner Tavily guardrail
 }
 Session "1" --> "*" Query : queries
 Session "1" --> "*" Message : messages
-Query --> Route : classified
 Query ..> BmiReading : optional
-Message ..> Issue : records on refusal
 Message ..> PageQuote : cites
 Message ..> WebCitation : cites
 PageQuote --> Passage : anchors
@@ -168,14 +158,11 @@ WebCitation --> WebSource : links
 | Session | Companion | `threadId` for the in-memory checkpointer. Open WebUI may send `X-Session-Id`. Without it, each completion uses a new thread |
 | Query | End user | The latest human message |
 | Message | End user or the system | Chat transcript returned to `/v1/chat/completions` |
-| Route | RouterAgent | Guard: `DANGEROUS`, `TREATMENT`, or `SAFE`. Then `SMALLTALK`, `BMI`, or `KNOWLEDGE` |
-| Coverage | RagAgent | `SUFFICIENT` or `MISS` after one ebook search |
-| Issue | DangerousAgent or HabitBoundaryAgent | The question that was refused |
 | Ebook | Companion | `ebook_pilares_DrCarlosJaramillo_V2.pdf` |
-| Passage | BookIndex | Page number and text. Up to four passages |
-| PageQuote | RagAgent | English answer plus a `### Reference` footer of book pages |
-| WebSource | Tavily | Title, URL, and snippet |
-| WebCitation | WebSearchAgent | `### Sources` footer of markdown links |
+| Passage | Ebook search | Page number and text. Up to four passages |
+| PageQuote | Companion agent | English answer plus a `### Reference` footer of book pages |
+| WebSource | Tavily | Title, URL, and snippet that survived the result filter |
+| WebCitation | Tavily guardrail | `### Sources` footer of markdown links for the sources that remain |
 | BmiReading | BmiTool | Value and category (`underweight`, and the bands above it) when kilograms and centimeters or meters are both present |
 
 ## Components
@@ -185,7 +172,7 @@ WebCitation --> WebSource : links
 | **Project** | Clinical Companion |
 | **ID** | VF-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **View** | C4 — Component |
 | **Model** | Components inside the agent container |
 
@@ -195,37 +182,32 @@ title Components — agent container
 Container_Boundary(agent, "Agent") {
   Component(api, "Companion API", "FastAPI", "GET /health. GET /v1/models and POST /v1/chat/completions")
   Component(authn, "Token check", "PyJWT", "HS256. Requires sub, role, permissions, exp, iat")
-  Component(guard, "Guardrail", "keyword lists", "DANGEROUS, TREATMENT, or SAFE. No model call")
-  Component(refuse, "Dangerous agent", "fixed refusal", "Diagnosis requests. Records the question")
-  Component(habits, "Habit boundary", "fixed refusal", "Medication and treatment. Offers lifestyle habits only")
-  Component(classify, "Classifier", "rules", "SMALLTALK, BMI, or KNOWLEDGE. No model call")
-  Component(talk, "Small talk", "LLM", "Greeting, or a request for the missing weight and height")
-  Component(bmi, "BMI tool", "deterministic", "Own reply, then stop. Does not search the book")
-  Component(rag, "RAG agent", "LLM and BookIndex", "Spanish keywords, one search, grade, English answer and page reference")
-  Component(book, "Book index", "PyPDFLoader", "Word-overlap search. Chunks of 1024 with overlap 256")
-  Component(web, "Web search agent", "Tavily and LLM", "Search, then an answer with source links")
-  Component(general, "General agent", "LLM", "Labels the reply as general knowledge, not a citation")
+  Component(filter, "Content filter", "before_agent", "Diagnosis, treatment, or a complete BMI reading. No model call")
+  Component(pii, "PII middleware", "PIIMiddleware", "Redacts email and phone. Masks credit cards. Input, output, and tool results")
+  Component(scope, "Scope check", "before_model", "Greeting, in-scope health, or a fixed refusal")
+  Component(book, "Ebook search", "Weaviate", "Up to four page-tagged passages, graded in code")
+  Component(web, "Web search", "Tavily", "Allowed health domains when coverage is thin or missing")
+  Component(tavilyGuard, "Snippet filter", "guard_tavily_results", "Drops injection lines, doses, and medication sentences")
+  Component(cite, "Citations", "after_agent", "Appends book pages and kept web links")
+  Component(safety, "Safety check", "after_agent", "SAFE or UNSAFE. An unsafe reply becomes the habit boundary")
   Component(memory, "Session memory", "MemorySaver", "In-process checkpoint keyed by thread id")
 }
 System_Ext(hf, "Hugging Face", "LLM")
 System_Ext(tavily, "Tavily", "Web search")
 Rel(api, authn, "Checks the bearer token")
 Rel(api, memory, "Loads the thread")
-Rel(api, guard, "Starts the graph")
-Rel(guard, refuse, "DANGEROUS")
-Rel(guard, habits, "TREATMENT")
-Rel(guard, classify, "SAFE")
-Rel(classify, talk, "SMALLTALK")
-Rel(classify, bmi, "BMI")
-Rel(classify, rag, "KNOWLEDGE")
-Rel(rag, book, "Searches once")
-Rel(rag, web, "MISS")
-Rel(web, general, "No sources")
-Rel(talk, hf, "complete")
-Rel(rag, hf, "plan, grade, answer")
-Rel(web, tavily, "search")
-Rel(web, hf, "answer")
-Rel(general, hf, "complete")
+Rel(api, filter, "Starts the agent")
+Rel(filter, pii, "Continues")
+Rel(pii, scope, "Redacted messages")
+Rel(scope, book, "In scope")
+Rel(scope, hf, "GREETING, IN_SCOPE, or OUT_OF_SCOPE")
+Rel(book, web, "Barely or miss")
+Rel(web, tavily, "include_domains")
+Rel(web, tavilyGuard, "Results")
+Rel(tavilyGuard, cite, "Kept links")
+Rel(book, cite, "Page reference")
+Rel(cite, safety, "Cited reply")
+Rel(safety, hf, "SAFE or UNSAFE")
 ```
 
 ![Clinical Companion — components](./assets/c4-component.png)
@@ -236,43 +218,43 @@ Rel(general, hf, "complete")
 | RBAC | Issues the admin JWT used as the chat client's API key. Stores users in sqlite |
 | Companion API | OpenAI-compatible chat completion. Drops route labels so they are never shown as the answer |
 | Session memory | Keeps the thread in process. A missing `X-Session-Id` starts a new thread so a full history replay is not appended twice |
-| Guardrail | Diagnosis language goes to the dangerous agent. Medication or treatment language goes to the habit boundary. Everything else is safe |
-| Classifier | A complete height-and-weight reading goes to BMI. A greeting, or a BMI ask without both measurements, goes to small talk. Every other safe question goes to the book |
-| Small talk | Short greeting, or a request for kilograms and centimeters or meters. Does not estimate the numbers |
-| Dangerous agent | Fixed refusal. Appends the question to `issues`. Does not call the model |
-| Habit boundary | Fixed refusal of medication and treatment, plus an offer to discuss sleep, movement, and eating patterns. Records the question. Does not call the model |
-| RAG agent | Plans Spanish keywords, searches the ebook once, grades the passages, and writes an English answer with a page reference when the grade is sufficient |
-| Book index | Word-overlap search over the ebook. Returns up to four `page N:` passages |
-| Web search agent | Asks Tavily with the user's question. Writes an answer from those sources and appends the links. Does not name a medication, a dose, or a regimen |
-| General agent | Used when Tavily returns nothing. Says the answer is general knowledge, not a book or web citation |
+| Content filter | Diagnosis language returns the fixed refusal. Medication or treatment language returns the habit boundary. A complete height and weight returns the BMI reading. None of these call the model |
+| PII middleware | Redacts emails and phone numbers and masks credit cards on the user message, the tool results, and the assistant reply. URLs stay so source links remain |
+| Scope check | Greeting returns a fixed introduction. Diet, exercise, healthy habits, and related wellbeing continue. Anything else returns a fixed refusal and does not search |
+| Ebook search | Vector search over the ebook. Returns up to four `page N:` passages with distance. Explained coverage answers from the book only |
+| Web search | Runs only for barely or miss. Tavily is limited to the allowed health domains |
+| Snippet filter | Drops lines that try to override the agent and sentences that name a dose or a medication. Cites only sources that still have text |
+| Citations | Code appends the book pages and the kept links. A general-knowledge disclaimer is removed when sources were used. If the book misses and Tavily returns nothing usable, the reply says the topic is not covered |
+| Safety check | Asks the model for SAFE or UNSAFE. An unsafe reply is replaced with the habit boundary. Fixed refusals, the introduction, the not-covered reply, and BMI readings skip this call |
 | BMI tool | Reads kilograms and centimeters or meters from the question. Returns the value and category and stops |
-| Hugging Face LLM | `complete()` for small talk, the search plan, the grade, the book answer, the web answer, and general knowledge. Default model `Qwen/Qwen2.5-72B-Instruct` |
+| Hugging Face LLM | Chat completions for the scope check, the evidence answer, and the safety check. Default model `Qwen/Qwen3-4B-Instruct-2507` |
 
-**This build:** one ebook, one web-search fallback, one general-knowledge fallback, one BMI reading, and two recorded refusals. Additional knowledge bases, a vector index, and a human review queue are later work.
+**This build:** retrieval and citations run in code, web search is limited to the allowed health sites, and there is no general-knowledge fallback. One BMI reading and the fixed refusals stay. Additional knowledge bases and a human review queue are later work.
 
 ### Graph
 
 ```mermaid
 flowchart TD
-  start([Latest human message]) --> guard{Guardrail}
-  guard -->|DANGEROUS| refuse[Dangerous agent]
-  guard -->|TREATMENT| habits[Habit boundary]
-  guard -->|SAFE| classify{Classifier}
-  classify -->|SMALLTALK| smalltalk[Small talk]
-  classify -->|BMI| bmi[BMI tool]
-  classify -->|KNOWLEDGE| search[Plan keywords and search the ebook]
-  search --> grade{Grade passages}
-  grade -->|SUFFICIENT| bookAnswer[Book answer and page reference]
-  grade -->|MISS| web[Tavily search]
-  web -->|sources| webAnswer[Web answer and source links]
-  web -->|none| general[General knowledge]
-  refuse --> stop([Reply])
-  habits --> stop
-  smalltalk --> stop
+  start([Latest human message]) --> filter[Content filter]
+  filter -->|diagnosis or treatment| fixed[Fixed reply]
+  filter -->|complete BMI| bmi[BMI reading]
+  filter -->|continue| pii[PII middleware]
+  pii --> scope[Scope check]
+  scope -->|greeting| intro[Fixed introduction]
+  scope -->|out of scope| refuse[Fixed refusal]
+  scope -->|in scope| book[Ebook search]
+  book --> grade{Coverage}
+  grade -->|explained| bookAnswer[Answer from the book]
+  grade -->|barely or miss| web[Tavily on allowed domains]
+  web --> evidence[Answer from book and web evidence]
+  bookAnswer --> cite[Append citations]
+  evidence --> cite
+  cite --> safety[Safety check]
+  fixed --> stop([Reply])
   bmi --> stop
-  bookAnswer --> stop
-  webAnswer --> stop
-  general --> stop
+  intro --> stop
+  refuse --> stop
+  safety --> stop
 ```
 
 ![Clinical Companion — companion graph](./assets/companion-graph.png)
@@ -301,7 +283,7 @@ Deployment_Node(docker, "Docker host", "Compose project clinical-companion") {
   ContainerDb(db, "rbac-data", "SQLite volume", "rbac-lab.db")
 }
 Deployment_Node(hfnode, "Hugging Face", "external HTTPS") {
-  Container(llm, "Inference API", "HF_MODEL", "Qwen/Qwen2.5-72B-Instruct by default")
+  Container(llm, "Inference API", "HF_MODEL", "Qwen/Qwen3-4B-Instruct-2507 by default")
 }
 Deployment_Node(tavnode, "Tavily", "external HTTPS") {
   Container(search, "Search API", "TAVILY_API_KEY", "advanced depth, five results")
