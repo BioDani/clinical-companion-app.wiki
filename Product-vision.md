@@ -181,7 +181,7 @@ Order follows the release plan: foundation first, then knowledge expansion, then
 | CC17 | Write and iterate specialist responses | Epic slice | E07 | HITL / later sprints |
 | CC18 | Evaluate responses (accuracy, citations, escalation) | Epic | E07 | Sprint 6 evaluator |
 | CC19 | LLM evaluation metrics | Epic slice | E07 | Sprint 4 / 6; ≥90% cited-answer bar |
-| CC20 | Observability | Epic | E08 | Traces, evals, golden datasets, run logs |
+| CC20 | Observability | Epic | E08 | This build stores traces in local Langfuse. Evals and golden datasets are still later work |
 | CC21 | Conversation history | Epic slice | E08 | Privacy constraints apply |
 | CC22 | Privacy and regulation | Epic slice | E02 | HIPAA/GDPR-style; no PHI pipeline |
 | CC23 | Agent harness / sandbox | Enabler | — | Repeatable, contained agent development |
@@ -249,7 +249,7 @@ Sprint goals (from the project plan):
 - **What:** Retrieval quality and citation validity on a golden/eval set; later, escalation correctness and UI conversation flow. Sprint 4 bar: ≥90% of eval questions have at least one valid citation from the index.
 - **Who:** Team during Construction; health specialist / curator as judge of source quality; evaluator component from Sprint 6 for repeatable checks.
 - **How:** Eval set with citation checks; traces and run logs; no PHI in test corpora (public/synthetic/open papers only).
-- **Environments:** Isolated/sandbox (Docker); Hugging Face Inference for LLM/embeddings unless models run locally.
+- **Environments:** Isolated/sandbox (Docker); Hugging Face Inference for LLM/embeddings unless models run locally. Turn traces are in local Langfuse at http://localhost:3001.
 - Full test-strategy document: pending (`FinalProject/templates/Test-strategy.md` when filled).
 
 ---

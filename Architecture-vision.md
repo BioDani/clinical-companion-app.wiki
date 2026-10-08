@@ -17,7 +17,7 @@ C4 diagrams below are the context, container, and component views. The graph flo
 | **View** | C4 — System context |
 | **Model** | Context |
 
-The end user reaches the companion through the browser. Hugging Face and Tavily stay outside the system. The ebook PDF stays inside the agent container. Login is issued by RBAC, which is inside Clinical Companion, not an external identity provider.
+The end user reaches the companion through the browser. Hugging Face and Tavily stay outside the system. The ebook PDF stays inside the agent container. Login is issued by RBAC, which is inside Clinical Companion, not an external identity provider. Turn traces stay in this system, in local Langfuse, so Langfuse is not drawn as an external system.
 
 ```mermaid
 C4Context
@@ -56,7 +56,7 @@ Open WebUI itself has `WEBUI_AUTH` off. It signs in to RBAC once at start and se
 | **Project** | Clinical Companion |
 | **ID** | VB-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **View** | C4 — Container |
 | **Model** | Containers |
 
@@ -71,11 +71,17 @@ Container_Boundary(host, "Docker Compose clinical-companion") {
   Container(agent, "Agent", "FastAPI and LangGraph, port 8000", "Verifies the JWT, runs the graph, holds the ebook and in-memory threads")
   Container(rbac, "RBAC", "fastapi_rbac, port 8001", "Username and password login. Issues an HS256 JWT with sub, role, and permissions")
   ContainerDb(db, "Identity store", "SQLite on volume rbac-data", "Users, roles, and password hashes")
+  Container(langfuse, "Langfuse", "v4, port 3001", "Trace UI for each agent turn")
+  Container(worker, "Langfuse worker", "v4", "Writes queued traces")
+  ContainerDb(lfdata, "Trace store", "Postgres, ClickHouse, Redis, MinIO", "Projects, traces, and event blobs. No host ports")
 }
 Rel(user, ui, "Uses", "browser")
 Rel(ui, rbac, "POST /auth/login at start", "HTTP")
 Rel(ui, agent, "POST /v1/chat/completions", "HTTP, Bearer JWT")
 Rel(rbac, db, "Reads and writes")
+Rel(agent, langfuse, "Traces each turn", "HTTP")
+Rel(langfuse, lfdata, "Reads and writes")
+Rel(worker, lfdata, "Reads and writes")
 Rel(agent, hf, "chat", "HTTPS")
 Rel(agent, tavily, "search()", "HTTPS")
 ```
@@ -84,7 +90,9 @@ Rel(agent, tavily, "search()", "HTTPS")
 
 The agent does not call RBAC on each chat request. Both services share `JWT_SECRET`. `/health` on the agent and on RBAC is public. `/v1/models` and `/v1/chat/completions` require a bearer token with `sub`, `role`, `permissions`, `exp`, and `iat`.
 
-`HF_TOKEN`, `JWT_SECRET`, `ADMIN_PASSWORD`, and `TAVILY_API_KEY` come from `.env`. No model weights are stored in the agent image.
+The agent waits until Langfuse web is healthy. The team opens the trace UI at http://localhost:3001. Open WebUI uses one admin JWT, so the Langfuse user is that JWT `sub`. The session id is `X-Session-Id`, or a new thread id when that header is absent.
+
+`HF_TOKEN`, `JWT_SECRET`, `ADMIN_PASSWORD`, `TAVILY_API_KEY`, and the Langfuse values (`LANGFUSE_NEXTAUTH_SECRET`, `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `LANGFUSE_POSTGRES_PASSWORD`, `LANGFUSE_CLICKHOUSE_PASSWORD`, `LANGFUSE_REDIS_AUTH`, `LANGFUSE_MINIO_ROOT_PASSWORD`, `LANGFUSE_INIT_PROJECT_PUBLIC_KEY`, `LANGFUSE_INIT_PROJECT_SECRET_KEY`, and `LANGFUSE_INIT_USER_PASSWORD`) come from `.env`. No model weights are stored in the agent image.
 
 ## Domain
 
@@ -216,7 +224,7 @@ Rel(safety, hf, "SAFE or UNSAFE")
 | --- | --- |
 | Open WebUI | Chat channel. Calls the agent at `/v1` and signs in through RBAC once at container start |
 | RBAC | Issues the admin JWT used as the chat client's API key. Stores users in sqlite |
-| Companion API | OpenAI-compatible chat completion. Drops route labels so they are never shown as the answer |
+| Companion API | OpenAI-compatible chat completion. Drops route labels so they are never shown as the answer. When both Langfuse keys are set, the turn is traced with the thread id and the JWT subject. Pytest does not export traces |
 | Session memory | Keeps the thread in process. A missing `X-Session-Id` starts a new thread so a full history replay is not appended twice |
 | Content filter | Diagnosis language returns the fixed refusal. Medication or treatment language returns the habit boundary. A complete height and weight returns the BMI reading. None of these call the model |
 | PII middleware | Redacts emails and phone numbers and masks credit cards on the user message, the tool results, and the assistant reply. URLs stay so source links remain |
@@ -266,7 +274,7 @@ flowchart TD
 | **Project** | Clinical Companion |
 | **ID** | VA-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **View** | C4 — Deployment |
 | **Model** | Deployment |
 
@@ -281,6 +289,9 @@ Deployment_Node(docker, "Docker host", "Compose project clinical-companion") {
   Container(agent, "agent", "port 8000", "clinical-companion-agent. Ebook in the image")
   Container(rbac, "rbac", "port 8001 to 8000", "clinical-companion-rbac")
   ContainerDb(db, "rbac-data", "SQLite volume", "rbac-lab.db")
+  Container(lfweb, "langfuse-web", "port 3001 to 3000", "clinical-companion-langfuse")
+  Container(lfworker, "langfuse-worker", "no host port", "clinical-companion-langfuse-worker")
+  ContainerDb(lfdata, "Langfuse data", "four volumes", "Postgres, ClickHouse, Redis, MinIO")
 }
 Deployment_Node(hfnode, "Hugging Face", "external HTTPS") {
   Container(llm, "Inference API", "HF_MODEL", "Qwen/Qwen3-4B-Instruct-2507 by default")
@@ -294,6 +305,9 @@ Rel(ui, rbac, "HTTP /auth/login")
 Rel(rbac, db, "file")
 Rel(agent, llm, "HTTPS")
 Rel(agent, search, "HTTPS")
+Rel(agent, lfweb, "HTTP traces")
+Rel(lfweb, lfdata, "reads and writes")
+Rel(lfworker, lfdata, "reads and writes")
 ```
 
 ![Clinical Companion — deployment](./assets/c4-deployment.png)
@@ -302,8 +316,11 @@ Rel(agent, search, "HTTPS")
 | --- | --- |
 | User browser | The chat page served by Open WebUI |
 | Docker host, Open WebUI (`clinical-companion-ui`, host port 3000) | Chat UI. Depends on a healthy agent and a healthy RBAC |
-| Docker host, Agent (`clinical-companion-agent`, host port 8000) | FastAPI, the LangGraph companion, in-memory session state, and the ebook PDF |
+| Docker host, Agent (`clinical-companion-agent`, host port 8000) | FastAPI, the LangGraph companion, in-memory session state, and the ebook PDF. Waits until Langfuse web is healthy |
 | Docker host, RBAC (`clinical-companion-rbac`, host port 8001) | Identity service. Seeds the admin user into sqlite on `rbac-data` |
+| Docker host, Langfuse web (`clinical-companion-langfuse`, host port 3001) | Trace UI. The team opens http://localhost:3001. Open WebUI uses one admin JWT, so the Langfuse user is that JWT `sub`. The session id is `X-Session-Id`, or a new thread id when that header is absent |
+| Docker host, Langfuse worker (`clinical-companion-langfuse-worker`) | Writes queued traces. No host port |
+| Docker host, Langfuse data | Postgres, ClickHouse, Redis, and MinIO volumes. Not published on the host |
 | Hugging Face (external) | LLM inference |
 | Tavily (external) | Web search. Required to start the agent service |
 
