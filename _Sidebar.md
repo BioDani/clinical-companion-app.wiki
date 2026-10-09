@@ -15,4 +15,5 @@
 * [Containers](Architecture-vision#containers)
 * [Domain](Architecture-vision#domain)
 * [Components](Architecture-vision#components)
+* [Guardrails and reasoning](Architecture-vision#guardrails-and-reasoning)
 * [Deployment](Architecture-vision#deployment)
