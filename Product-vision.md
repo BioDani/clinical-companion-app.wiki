@@ -167,22 +167,22 @@ Order follows the release plan: foundation first, then knowledge expansion, then
 | CC03 | Curate medical information for the first index | Epic slice | E04 | Sprint 1; open guidelines/papers only |
 | CC04 | Implement RAG | Epic | E03 | Sprint 1; first increment = chat + one RAG + citation |
 | CC05 | Ask questions about health and good habits | Epic | E01 | Split on [Backlog](Backlog); was a single backlog row |
-| CC06 | Share health condition and habits | Epic | E02 | Optional context; no PHI pipeline |
+| CC06 | Share health condition and habits | Epic | E02 | Optional context; no PHI pipeline. This build stores a sentence that starts with "Please remember that " for that user. The note is not a citation |
 | CC07 | Provide evidence-based information with indexes | NFR | E03 | Acceptance of US-E03-02, not a standalone story |
-| CC08 | Persistent conversation memory | Epic slice | E06 | Session-scoped only |
+| CC08 | Persistent conversation memory | Epic slice | E06 | Assistant-ui threads persist on volume `companion-state`. Open WebUI threads stay in the agent process |
 | CC09 | Calculate BMI | Epic | E05 | Later increment |
 | CC10 | Knowledge bases: diet and habits | Epic slice | E04 | Sprint 2 |
 | CC11 | Knowledge bases: reference literature | Epic slice | E04 | Sprint 3 |
 | CC12 | Ingest and chunk data | Epic slice | E04 | Ingest + chunk + embed + index |
 | CC13 | Remove outdated information | Epic | E04 | Split on [Backlog](Backlog); was a single backlog row |
 | CC14 | Reindex additional knowledge bases | Epic slice | E04 | Sprint 4 extensibility |
-| CC15 | Chat user interface | Epic | E06 | Sprint 5 (PoC chat may appear earlier) |
+| CC15 | Chat user interface | Epic | E06 | This build serves the signed-in chat at http://localhost:3003. Open WebUI stays on port 3000 |
 | CC16 | Synthesize and stylize the final response | Epic slice | E01 | LLM synthesize |
 | CC17 | Write and iterate specialist responses | Epic slice | E07 | HITL / later sprints |
 | CC18 | Evaluate responses (accuracy, citations, escalation) | Epic | E07 | Sprint 6 evaluator |
 | CC19 | LLM evaluation metrics | Epic slice | E07 | Sprint 4 / 6; ≥90% cited-answer bar |
 | CC20 | Observability | Epic | E08 | This build stores traces in local Langfuse. Evals and golden datasets are still later work |
-| CC21 | Conversation history | Epic slice | E08 | Privacy constraints apply |
+| CC21 | Conversation history | Epic slice | E08 | Assistant-ui transcripts on `companion-state` are scoped to the JWT subject. Privacy constraints apply |
 | CC22 | Privacy and regulation | Epic slice | E02 | HIPAA/GDPR-style; no PHI pipeline |
 | CC23 | Agent harness / sandbox | Enabler | — | Repeatable, contained agent development |
 | CC24 | Optional specialized model | Enabler | — | After Sprint 1; not split into USs this cycle |

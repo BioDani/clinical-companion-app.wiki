@@ -2,7 +2,7 @@
 
 Base documentation for **Clinical Companion**.
 
-**Team:** Daniel Tejada, Elizeth Castellanos, John Guerrero. The running stack is the Docker Compose project in `FinalProject/app`: Open WebUI, the LangGraph agent, RBAC, and local Langfuse.
+**Team:** Daniel Tejada, Elizeth Castellanos, John Guerrero. The running stack is the Docker Compose project in `FinalProject/app`: Open WebUI, the signed-in chat, the LangGraph agent, RBAC, the RBAC admin console, and local Langfuse.
 
 ## Start here
 

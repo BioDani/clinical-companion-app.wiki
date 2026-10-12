@@ -13,6 +13,7 @@
 **Architecture vision**
 * [Context](Architecture-vision#context)
 * [Containers](Architecture-vision#containers)
+* [Signed-in chat](Architecture-vision#signed-in-chat)
 * [Domain](Architecture-vision#domain)
 * [Components](Architecture-vision#components)
 * [Guardrails and reasoning](Architecture-vision#guardrails-and-reasoning)

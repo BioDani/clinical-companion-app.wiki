@@ -1,6 +1,6 @@
 # Architecture vision
 
-Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-08.
+Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-11.
 
 The companion is a LangChain agent inside the agent container. Middleware runs first. A keyword filter refuses diagnosis and treatment, and a complete BMI reading stops before the model. Other messages are classified. A greeting or an off-topic question gets a fixed reply and does not search. An in-scope question searches the knowledge PDFs. The web runs only when that coverage is thin or missing, and only on the allowed health sites. The model writes from that evidence. Code appends the source file, the page, and the kept links. PII is redacted on the way in and on the way out. A safety check reviews the final reply.
 
@@ -13,7 +13,7 @@ C4 diagrams below are the context, container, and component views. The graph flo
 | **Project** | Clinical Companion |
 | **ID** | VC-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.4 |
+| **Version** | 1.5 |
 | **View** | C4 — System context |
 | **Model** | Context |
 
@@ -22,11 +22,11 @@ The end user reaches the companion through the browser. Hugging Face and Tavily 
 ```mermaid
 C4Context
 title System context — Clinical Companion
-Person(user, "End user", "Asks about diet, exercise, sleep, habits, or BMI")
-System(companion, "Clinical Companion", "Refuses diagnosis, treatment, and off-topic questions. Answers from the knowledge PDFs or allowed health sites")
+Person(user, "End user", "Uses Open WebUI or the signed-in chat")
+System(companion, "Clinical Companion", "Refuses diagnosis and treatment. Answers from knowledge PDFs or allowed health sites")
 System_Ext(hf, "Hugging Face Inference", "Scope check, the answer, and the safety check")
-System_Ext(tavily, "Tavily", "Health-site search when knowledge coverage is thin or missing")
-Rel(user, companion, "Chats in the browser")
+System_Ext(tavily, "Tavily", "Health-site search when coverage is thin or missing")
+Rel(user, companion, "Chats")
 Rel(companion, hf, "Completes text", "HTTPS")
 Rel(companion, tavily, "Searches", "HTTPS")
 ```
@@ -38,16 +38,18 @@ Rel(companion, tavily, "Searches", "HTTPS")
 | Actor | Channel | Use |
 | --- | --- | --- |
 | End user | Web chat (Open WebUI, port 3000) | Ask about diet, exercise, sleep, nutrition, or habits |
+| End user | Signed-in chat (Assistant UI, port 3003) | Sign in with username and password, then ask the same questions. Both role `user` and role `admin` reach this home |
 | End user | Web chat | Share weight in kilograms and height in centimeters or meters, and receive a BMI reading |
 | End user | Web chat | Greet the companion, or ask what it can do |
 | End user | Web chat | Request a diagnosis, a medication, or a treatment plan. The companion refuses |
+| Team | RBAC admin (port 3002) | Create and manage users and roles |
 
 | External system | Relationship |
 | --- | --- |
 | LLM inference (Hugging Face) | The scope check, the answer, and the safety check call the model. The content filter, a BMI reading, greetings, off-topic refusals, and a topic with no kept sources do not ask the model to write the reply |
 | Tavily | Called in code when knowledge coverage is thin or missing. Restricted to nih.gov, pubmed.ncbi.nlm.nih.gov, who.int, cdc.gov, medlineplus.gov, realfood.gov, and usda.gov. The snippet filter drops injection lines, doses, and medication sentences, and only surviving links are cited |
 
-Open WebUI itself has `WEBUI_AUTH` off. It signs in to RBAC once at start and sends that JWT as `OPENAI_API_KEY`. A separate login view and user home are specified in the repo backlog and are not containers in this Compose stack.
+Open WebUI itself has `WEBUI_AUTH` off. It signs in to RBAC once at start and sends that JWT as `OPENAI_API_KEY`. The signed-in chat is a separate container. A person signs in there with a username and password, and that JWT is the owner of their threads.
 
 ## Containers
 
@@ -56,34 +58,48 @@ Open WebUI itself has `WEBUI_AUTH` off. It signs in to RBAC once at start and se
 | **Project** | Clinical Companion |
 | **ID** | VB-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **View** | C4 — Container |
 | **Model** | Containers |
 
 ```mermaid
-C4Container
-title Containers — Clinical Companion
-Person(user, "End user", "Uses the web chat")
-System_Ext(hf, "Hugging Face Inference", "Default model Qwen/Qwen3-4B-Instruct-2507")
-System_Ext(tavily, "Tavily", "Advanced search, up to five results")
-Container_Boundary(host, "Docker Compose clinical-companion") {
-  Container(ui, "Open WebUI", "v0.11.3, port 3000", "Chat page. Signs in to RBAC at start and calls the agent as an OpenAI API")
-  Container(agent, "Agent", "FastAPI and LangGraph, port 8000", "Verifies the JWT, runs the graph, holds the knowledge PDFs and in-memory threads")
-  Container(rbac, "RBAC", "fastapi_rbac, port 8001", "Username and password login. Issues an HS256 JWT with sub, role, and permissions")
-  ContainerDb(db, "Identity store", "SQLite on volume rbac-data", "Users, roles, and password hashes")
-  Container(langfuse, "Langfuse", "v4, port 3001", "Trace UI for each agent turn")
-  Container(worker, "Langfuse worker", "v4", "Writes queued traces")
-  ContainerDb(lfdata, "Trace store", "Postgres, ClickHouse, Redis, MinIO", "Projects, traces, and event blobs. No host ports")
-}
-Rel(user, ui, "Uses", "browser")
-Rel(ui, rbac, "POST /auth/login at start", "HTTP")
-Rel(ui, agent, "POST /v1/chat/completions", "HTTP, Bearer JWT")
-Rel(rbac, db, "Reads and writes")
-Rel(agent, langfuse, "Traces each turn", "HTTP")
-Rel(langfuse, lfdata, "Reads and writes")
-Rel(worker, lfdata, "Reads and writes")
-Rel(agent, hf, "chat", "HTTPS")
-Rel(agent, tavily, "search()", "HTTPS")
+flowchart TB
+  user["End user"]
+  team["Team"]
+  hf["Hugging Face Inference"]
+  tavily["Tavily"]
+  subgraph host ["Docker Compose clinical-companion"]
+    direction TB
+    ui["Open WebUI\nport 3000"]
+    assistant["Assistant UI\nport 3003"]
+    admin["RBAC admin\nport 3002"]
+    agent["Agent\nport 8000\nin-memory threads"]
+    cgraph["Companion graph\nport 2024"]
+    rbac["RBAC\nport 8001"]
+    db[("Identity store\nrbac-data")]
+    state[("Companion state\ncheckpoints and notes")]
+    langfuse["Langfuse\nport 3001"]
+    worker["Langfuse worker"]
+    lfdata[("Trace store")]
+  end
+  user -->|"Uses"| ui
+  user -->|"Signs in and chats"| assistant
+  team -->|"Manages users"| admin
+  ui -->|"POST /v1"| agent
+  ui -->|"Login at start"| rbac
+  assistant -->|"POST /auth/login"| rbac
+  assistant -->|"LangGraph API"| cgraph
+  admin -->|"Users and roles"| rbac
+  cgraph -->|"Reads and writes"| state
+  rbac -->|"Reads and writes"| db
+  agent -->|"chat"| hf
+  cgraph -->|"chat"| hf
+  agent -->|"search"| tavily
+  cgraph -->|"search"| tavily
+  agent -->|"Traces"| langfuse
+  cgraph -->|"Traces"| langfuse
+  langfuse -->|"Reads and writes"| lfdata
+  worker -->|"Reads and writes"| lfdata
 ```
 
 ![Clinical Companion — containers](./assets/c4-container.png)
@@ -92,7 +108,21 @@ The agent does not call RBAC on each chat request. Both services share `JWT_SECR
 
 The agent waits until the knowledge index container has exited successfully and until Langfuse web is healthy. The index container embeds every PDF in `agent/knowledge` into Weaviate, and skips that work when the stored fingerprint still matches. The team opens the trace UI at http://localhost:3001. Open WebUI uses one admin JWT, so the Langfuse user is that JWT `sub`. The session id is `X-Session-Id`, or a new thread id when that header is absent.
 
-`HF_TOKEN`, `JWT_SECRET`, `ADMIN_PASSWORD`, `TAVILY_API_KEY`, and the Langfuse values (`LANGFUSE_NEXTAUTH_SECRET`, `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `LANGFUSE_POSTGRES_PASSWORD`, `LANGFUSE_CLICKHOUSE_PASSWORD`, `LANGFUSE_REDIS_AUTH`, `LANGFUSE_MINIO_ROOT_PASSWORD`, `LANGFUSE_INIT_PROJECT_PUBLIC_KEY`, `LANGFUSE_INIT_PROJECT_SECRET_KEY`, and `LANGFUSE_INIT_USER_PASSWORD`) come from `.env`. No model weights are stored in the agent image.
+`HF_TOKEN`, `JWT_SECRET`, `ADMIN_PASSWORD`, `TAVILY_API_KEY`, and the Langfuse values (`LANGFUSE_NEXTAUTH_SECRET`, `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `LANGFUSE_POSTGRES_PASSWORD`, `LANGFUSE_CLICKHOUSE_PASSWORD`, `LANGFUSE_REDIS_AUTH`, `LANGFUSE_MINIO_ROOT_PASSWORD`, `LANGFUSE_INIT_PROJECT_PUBLIC_KEY`, `LANGFUSE_INIT_PROJECT_SECRET_KEY`, and `LANGFUSE_INIT_USER_PASSWORD`) come from `.env`. No model weights are stored in the agent image. The assistant-ui image does not contain `JWT_SECRET`.
+
+## Signed-in chat
+
+The signed-in home is Assistant UI at http://localhost:3003 (`clinical-companion-assistant-ui`). nginx proxies `/auth/` to RBAC and `/api/` to companion-graph on port 2024, with the `/api` prefix removed. The composer accepts text only. The page shows "This companion does not replace a physician."
+
+Companion graph (`clinical-companion-companion-graph`) is the same agent image started with `langgraph dev`. It verifies the bearer JWT locally and requires `sub`, `role`, `permissions`, `exp`, and `iat`. It does not call RBAC on each run. A created thread is stamped `owner` = JWT `sub` and `channel` = `assistant-ui`. Search and load return that owner's `assistant-ui` threads only. A thread with another owner, or without that channel, does not load. Open WebUI chats stay on `/v1` and do not appear in this sidebar. Untitled threads are omitted from the sidebar.
+
+Threads and personal notes survive a reload and a restart of companion-graph. They live on volume `companion-state`: checkpoints in `/data/checkpoints.sqlite`, notes in `/data/memories.sqlite`. That volume is not the Langfuse Postgres. Open WebUI still uses the in-process `MemorySaver` on the agent container.
+
+A human message that starts with `Please remember that ` stores the remainder for that user. The same text is not stored twice. A later chat for the same account can read the note. A chat for any other account cannot. The note is not a citation, and it does not turn a refusal or a no-evidence reply into a cited answer. User-memory middleware runs only on `make_companion_graph`.
+
+The transcript hides the evidence note (`Use only the evidence below.`) and the internal labels (`GREETING`, `IN_SCOPE`, `OUT_OF_SCOPE`, `SAFE`, `UNSAFE`). Those messages still reach the model. Web citations render as links. A book line such as `Dr. Carlos Jaramillo, Pilares, page 7` stays text, because it has no URL.
+
+RBAC admin (`clinical-companion-rbac-admin`, http://localhost:3002) is the console where the team manages users and roles. Its nginx proxies `/auth/`, `/users`, and `/roles` to RBAC.
 
 ## Domain
 
@@ -101,15 +131,27 @@ The agent waits until the knowledge index container has exited successfully and 
 | **Project** | Clinical Companion |
 | **ID** | VD-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.5 |
+| **Version** | 1.6 |
 | **View** | Information |
 | **Model** | Domain |
 
-A session owns the thread. Diagnosis, a dose, medication or treatment language, and a complete BMI reading stop in middleware before the model. A habit answer cites the source file and page, plus web links that survived the snippet filter. A refusal does not cite those sources. A question the knowledge PDFs and the allowed health sites do not cover gets a fixed reply and is not filled from model memory.
+An Open WebUI session owns an in-memory thread. A signed-in account owns durable chats and a personal-note namespace. Diagnosis, a dose, medication or treatment language, and a complete BMI reading stop in middleware before the model. A habit answer cites the source file and page, plus web links that survived the snippet filter. A refusal does not cite those sources. A question the knowledge PDFs and the allowed health sites do not cover gets a fixed reply and is not filled from model memory. A personal note is not a citation.
 
 ```mermaid
 classDiagram
 direction LR
+class Account {
+  userId
+  role
+}
+class ChatThread {
+  threadId
+  channel
+}
+class UserMemory {
+  text
+  namespace
+}
 class Session {
   threadId
   owner Companion
@@ -150,6 +192,8 @@ class WebCitation {
   links
   owner Tavily guardrail
 }
+Account "1" --> "*" ChatThread : owns
+Account "1" --> "*" UserMemory : namespace is userId
 Session "1" --> "*" Query : queries
 Session "1" --> "*" Message : messages
 Query ..> BmiReading : optional
@@ -164,7 +208,10 @@ WebCitation --> WebSource : links
 
 | Concept | Owner | Holds |
 | --- | --- | --- |
-| Session | Companion | `threadId` for the in-memory checkpointer. Open WebUI may send `X-Session-Id`. Without it, each completion uses a new thread |
+| Account | RBAC | `userId` is the JWT `sub`. Role is `user` or `admin`. Both reach the signed-in home |
+| ChatThread | Companion graph | One durable chat. `channel` is `assistant-ui`. The owner is the account that created it. The thread id is not the user id |
+| UserMemory | Companion graph | A personal note in namespace `(userId, "memories")`, shared across that account's chats and hidden from every other account |
+| Session | Companion | `threadId` for the in-memory checkpointer on `/v1`. Open WebUI may send `X-Session-Id`. Without it, each completion uses a new thread |
 | Query | End user | The latest human message |
 | Message | End user or the system | Chat transcript returned to `/v1/chat/completions` |
 | Knowledge | Companion | Every PDF in `agent/knowledge`, indexed into Weaviate collection `Pilares` before the agent is healthy |
@@ -238,7 +285,7 @@ Rel(safety, hf, "SAFE or UNSAFE")
 | BMI tool | Reads kilograms and centimeters or meters from the question. Returns the value and category and stops |
 | Hugging Face LLM | Chat completions for the scope check, the evidence answer, and the safety check. Default model `Qwen/Qwen3-4B-Instruct-2507` |
 
-**This build:** retrieval and citations run in code, web search is limited to the allowed health sites, and there is no general-knowledge fallback. One BMI reading and the fixed refusals stay. Every PDF in `agent/knowledge` is indexed before the agent serves chat. A human review queue is later work.
+**This build:** retrieval and citations run in code, web search is limited to the allowed health sites, and there is no general-knowledge fallback. One BMI reading and the fixed refusals stay. Every PDF in `agent/knowledge` is indexed before the agent serves chat. A human review queue is later work. This diagram is the `/v1` path inside the agent container. User-memory middleware is only on `make_companion_graph`, which companion-graph loads. `/v1` still uses `MemorySaver` and does not write personal notes.
 
 ### Guardrails and reasoning
 
@@ -298,51 +345,67 @@ Citations are attached after that draft and before the safety check. A habit ans
 | **Project** | Clinical Companion |
 | **ID** | VA-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **View** | C4 — Deployment |
 | **Model** | Deployment |
 
 ```mermaid
-C4Deployment
-title Deployment — local Docker Compose
-Deployment_Node(browser, "User browser", "device") {
-  Container(page, "Chat page", "browser", "Open WebUI")
-}
-Deployment_Node(docker, "Docker host", "Compose project clinical-companion") {
-  Container(ui, "open-webui", "port 3000 to 8080", "clinical-companion-ui")
-  Container(agent, "agent", "port 8000", "clinical-companion-agent. Knowledge PDFs in the image")
-  Container(rbac, "rbac", "port 8001 to 8000", "clinical-companion-rbac")
-  ContainerDb(db, "rbac-data", "SQLite volume", "rbac-lab.db")
-  Container(lfweb, "langfuse-web", "port 3001 to 3000", "clinical-companion-langfuse")
-  Container(lfworker, "langfuse-worker", "no host port", "clinical-companion-langfuse-worker")
-  ContainerDb(lfdata, "Langfuse data", "four volumes", "Postgres, ClickHouse, Redis, MinIO")
-}
-Deployment_Node(hfnode, "Hugging Face", "external HTTPS") {
-  Container(llm, "Inference API", "HF_MODEL", "Qwen/Qwen3-4B-Instruct-2507 by default")
-}
-Deployment_Node(tavnode, "Tavily", "external HTTPS") {
-  Container(search, "Search API", "TAVILY_API_KEY", "advanced depth, five results")
-}
-Rel(page, ui, "HTTPS")
-Rel(ui, agent, "HTTP /v1")
-Rel(ui, rbac, "HTTP /auth/login")
-Rel(rbac, db, "file")
-Rel(agent, llm, "HTTPS")
-Rel(agent, search, "HTTPS")
-Rel(agent, lfweb, "HTTP traces")
-Rel(lfweb, lfdata, "reads and writes")
-Rel(lfworker, lfdata, "reads and writes")
+flowchart LR
+  subgraph browser ["User browser"]
+    direction TB
+    page["Open WebUI page\nport 3000"]
+    home["Signed-in chat\nport 3003"]
+    console["RBAC admin page\nport 3002"]
+  end
+  subgraph docker ["Docker host"]
+    direction TB
+    ui["open-webui"]
+    assistant["assistant-ui"]
+    adminui["rbac-admin"]
+    agent["agent\nport 8000"]
+    cgraph["companion-graph\nport 2024"]
+    rbac["rbac\nport 8001"]
+    db[("rbac-data")]
+    state[("companion-state")]
+    lfweb["langfuse-web\nport 3001"]
+    lfworker["langfuse-worker"]
+    lfdata[("Langfuse data")]
+  end
+  llm["Hugging Face\nInference API"]
+  search["Tavily\nSearch API"]
+  page --> ui
+  home --> assistant
+  console --> adminui
+  ui -->|"HTTP /v1"| agent
+  ui -->|"HTTP /auth/login"| rbac
+  assistant -->|"HTTP /api"| cgraph
+  assistant -->|"HTTP /auth"| rbac
+  adminui -->|"HTTP /users and /roles"| rbac
+  cgraph -->|"file"| state
+  rbac -->|"file"| db
+  agent -->|"HTTPS"| llm
+  cgraph -->|"HTTPS"| llm
+  agent -->|"HTTPS"| search
+  cgraph -->|"HTTPS"| search
+  agent -->|"traces"| lfweb
+  cgraph -->|"traces"| lfweb
+  lfweb --> lfdata
+  lfworker --> lfdata
 ```
 
 ![Clinical Companion — deployment](./assets/c4-deployment.png)
 
 | Node / zone | What runs |
 | --- | --- |
-| User browser | The chat page served by Open WebUI |
-| Docker host, Open WebUI (`clinical-companion-ui`, host port 3000) | Chat UI. Depends on a healthy agent and a healthy RBAC |
+| User browser | Open WebUI at port 3000, the signed-in chat at port 3003, and the RBAC admin console at port 3002 |
+| Docker host, Open WebUI (`clinical-companion-ui`, host port 3000) | Chat UI. Depends on a healthy agent and a healthy RBAC. Its chats are not rows in the signed-in sidebar |
+| Docker host, Assistant UI (`clinical-companion-assistant-ui`, host port 3003) | Signed-in chat. Depends on a healthy RBAC and a healthy companion-graph. The image has no `JWT_SECRET` |
+| Docker host, RBAC admin (`clinical-companion-rbac-admin`, host port 3002) | Users and roles. Depends on a healthy RBAC |
+| Docker host, Companion graph (`clinical-companion-companion-graph`, host port 2024) | LangGraph API for the signed-in chat. Same agent image. Writes checkpoints and personal notes on `companion-state` |
 | Docker host, Agent index (`clinical-companion-agent-index`) | Indexes every PDF in `agent/knowledge` into Weaviate once per corpus, then exits. A matching fingerprint skips the embed |
 | Docker host, Agent (`clinical-companion-agent`, host port 8000) | FastAPI, the LangGraph companion, in-memory session state, and the knowledge PDFs. Starts after the index container exits and checks that index again before `/health` succeeds. Waits until Langfuse web is healthy |
 | Docker host, RBAC (`clinical-companion-rbac`, host port 8001) | Identity service. Seeds the admin user into sqlite on `rbac-data` |
+| Docker host, Companion state (`companion-state`) | `/data/checkpoints.sqlite` and `/data/memories.sqlite`. Not the Langfuse Postgres |
 | Docker host, Langfuse web (`clinical-companion-langfuse`, host port 3001) | Trace UI. The team opens http://localhost:3001. Open WebUI uses one admin JWT, so the Langfuse user is that JWT `sub`. The session id is `X-Session-Id`, or a new thread id when that header is absent |
 | Docker host, Langfuse worker (`clinical-companion-langfuse-worker`) | Writes queued traces. No host port |
 | Docker host, Langfuse data | Postgres, ClickHouse, Redis, and MinIO volumes. Not published on the host |
@@ -352,6 +415,8 @@ Rel(lfworker, lfdata, "reads and writes")
 On OrbStack, Compose domains are `https://<service>.clinical-companion.orb.local`. Host ports still work.
 
 ## Diagram boards
+
+The PNG exports match the Mermaid on this page. The Lucidchart context board is updated for the same stack: the end user reaches Open WebUI or the signed-in chat.
 
 | View | Figure | Editable board |
 | --- | --- | --- |
