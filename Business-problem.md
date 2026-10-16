@@ -8,5 +8,5 @@ Users seeking everyday health and wellness guidance currently face three recurri
 
 * **Unclear boundaries between information and care:** Users often lack a reliable signal for when a lifestyle question can be self-managed versus when it warrants professional medical attention.  
 
-Clinical Companion is designed to close this gap by delivering personalized, traceable, and responsibly scoped guidance — positioned clearly as informational support, not medical care.
+Wellnest is designed to close this gap by delivering personalized, traceable, and responsibly scoped guidance — positioned clearly as informational support, not medical care.
 

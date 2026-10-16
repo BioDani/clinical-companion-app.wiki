@@ -1,10 +1,10 @@
 # Product backlog
 
-INVEST user stories for **Clinical Companion**, split from the epics in [Product vision](Product-vision) §4.7. This page is the detailed backlog; the vision keeps only the epic and work-item index.
+INVEST user stories for **Wellnest**, split from the epics in [Product vision](Product-vision) §4.7. This page is the detailed backlog; the vision keeps only the epic and work-item index.
 
 | Field | Value |
 | --- | --- |
-| Product | Clinical Companion |
+| Product | Wellnest |
 | Version | 0.1 |
 | Date | 2026-09-12 |
 | Source | [Product vision](Product-vision) 0.2 |
@@ -75,7 +75,7 @@ As an app user, I want to ask about diet, exercise, and healthy habits in chat, 
 | --- | --- |
 | Independent | Ships with one knowledge index; does not need extra KBs, BMI, HITL, or specialist drafting. |
 | Negotiable | First-increment topics and answer length can be thinned for Sprint 1. |
-| Valuable | Core user outcome of Clinical Companion. |
+| Valuable | Core user outcome of Wellnest. |
 | Estimable | One question → one informational reply grounded in the first index. |
 | Small | Fits one sprint once chat + one RAG index exist. |
 | Testable | Scenarios below; oracle is an informational, in-domain reply. |
@@ -557,7 +557,7 @@ As an app user, I want a functional web chat, so that I can talk to the companio
 Feature: Web chat
 
   Scenario: User sends a question and sees a cited answer
-    Given I open the Clinical Companion web chat
+    Given I open the Wellnest web chat
     When I type a diet question and send it
     Then I see the companion's informational answer in the thread
     And I see at least one citation when evidence was retrieved

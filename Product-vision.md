@@ -4,8 +4,8 @@ Shared-vision document for leaving Inception (the *Stakeholder Vision* milestone
 
 | Field | Value |
 | --- | --- |
-| Product | Clinical Companion |
-| Organization / case | Clinical Companion (conversational health guidance) |
+| Product | Wellnest |
+| Organization / case | Wellnest (conversational health guidance) |
 | Team | Daniel Tejada, Elizeth Castellanos, John Edwin Guerrero |
 | Version | 0.3 |
 | Date | 2026-09-12 |
@@ -19,13 +19,13 @@ Shared-vision document for leaving Inception (the *Stakeholder Vision* milestone
 
 ### 1.1 Vision statement
 
-For people who want everyday guidance on diet, exercise, and healthy habits, Clinical Companion is a conversational application that answers with evidence retrieved from curated knowledge bases (RAG) and optional personal context the user chooses to share, so that guidance is both cited and relevant — clearly informational, not a diagnostic device.
+For people who want everyday guidance on diet, exercise, and healthy habits, Wellnest is a conversational application that answers with evidence retrieved from curated knowledge bases (RAG) and optional personal context the user chooses to share, so that guidance is both cited and relevant — clearly informational, not a diagnostic device.
 
 ### 1.2 Motivation and business objectives
 
 Users looking for wellness guidance today hit three gaps: sources are fragmented and hard to verify; generic content ignores personal conditions and habits; and there is no reliable signal for when a lifestyle question is self-manageable versus when it needs a clinician.
 
-Clinical Companion closes that gap with personalized, traceable, and scoped guidance. Product objectives already agreed in the project plan:
+Wellnest closes that gap with personalized, traceable, and scoped guidance. Product objectives already agreed in the project plan:
 
 - Deliver cited answers from curated literature, papers, and public/synthetic datasets.
 - Combine RAG retrieval with optional user-shared health context (conditions, habits, predispositions).
@@ -82,7 +82,7 @@ Named on the project plan. DAD role split is not assigned in the brief.
 *Step one.* Transcript or synthesis of the conversation (motivation, profiles, features, business rules, notifications, reports). Do not fill this with a sample case.
 
 **Participants:** Project team (Daniel Tejada, Elizeth Castellanos, John Edwin Guerrero)  
-**Date:** 2026-09 (kick-off / pitch; Clinical Companion Project brief)
+**Date:** 2026-09 (kick-off / pitch; Wellnest Project brief)
 
 There is no separate PO interview transcript. The following is the agreed brief (pitch + plan).
 
@@ -135,7 +135,7 @@ Give a non-specialist a cited, optionally personalized answer about diet, exerci
 
 *Step two.* Activities (horizontal) × stories (vertical) by profile. Link a Miro/board or embed an image. If there is no map yet, leave this block empty.
 
-**See:** pending (not in the Clinical Companion Project brief)
+**See:** pending (not in the Wellnest Project brief)
 
 The map, when created, should make evident: (1) app-user journey — share context → ask → receive cited answer → stay in-session; (2) specialist journey — curate → ingest → reindex → evaluate/iterate responses; (3) gap between Sprint 1 (one index + cited answer) and later HITL/evaluator/UI work.
 

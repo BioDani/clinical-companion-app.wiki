@@ -1,6 +1,6 @@
-# Clinical Companion wiki
+# Wellnest wiki
 
-Base documentation for **Clinical Companion**.
+Base documentation for **Wellnest**.
 
 **Team:** Daniel Tejada, Elizeth Castellanos, John Guerrero. The running stack is the Docker Compose project in `FinalProject/app`: Open WebUI, the signed-in chat, the LangGraph agent, RBAC, the RBAC admin console, and local Langfuse.
 

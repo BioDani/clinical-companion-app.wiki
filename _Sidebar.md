@@ -1,4 +1,4 @@
-# Clinical Companion
+# Wellnest
 
 **Start**
 * [Home](Home)

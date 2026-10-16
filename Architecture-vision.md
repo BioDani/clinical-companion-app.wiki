@@ -1,8 +1,8 @@
 # Architecture vision
 
-Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-11.
+Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-15.
 
-The companion is a LangChain agent inside the agent container. Middleware runs first. A keyword filter refuses diagnosis and treatment, and a complete BMI reading stops before the model. Other messages are classified. A greeting or an off-topic question gets a fixed reply and does not search. An in-scope question searches the knowledge PDFs. The web runs only when that coverage is thin or missing, and only on the allowed health sites. The model writes from that evidence. Code appends the source file, the page, and the kept links. PII is redacted on the way in and on the way out. A safety check reviews the final reply.
+The companion is a LangChain agent inside the agent container. Middleware runs first. A keyword filter refuses diagnosis and treatment, and a complete BMI reading stops before the model. Other messages are classified. A greeting or a question that is not about health gets a fixed reply and does not search. Diet, exercise, sleep, habits, the body, and what an illness is stay in scope even when the scope model says otherwise. An in-scope question searches the knowledge PDFs. A page is kept when it answers the question. A bibliography, or a page that does not name the asked condition, is not kept. If none are kept, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject is not rewritten from the previous turn. The allowed health sites are searched both to complement a kept page and when the book keeps nothing. The model writes from that evidence and answers only the current question. An unsupported draft is replaced once from the same evidence, or the reply becomes the not-covered sentence. Code appends the document title, its URL, the page, and the kept links. PII is redacted on the way in and on the way out. A safety check reviews the final reply.
 
 C4 diagrams below are the context, container, and component views. The graph flowchart is the code-level path. Mermaid in this page is the source. PNGs in `assets/` are the figures. The context view also has a Lucidchart board. There is no Figma file for this wiki.
 
@@ -10,34 +10,34 @@ C4 diagrams below are the context, container, and component views. The graph flo
 
 | | |
 |---|---|
-| **Project** | Clinical Companion |
+| **Project** | Wellnest |
 | **ID** | VC-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
 | **Version** | 1.5 |
 | **View** | C4 — System context |
 | **Model** | Context |
 
-The end user reaches the companion through the browser. Hugging Face and Tavily stay outside the system. The knowledge PDFs stay inside the agent container. Login is issued by RBAC, which is inside Clinical Companion, not an external identity provider. Turn traces stay in this system, in local Langfuse, so Langfuse is not drawn as an external system.
+The end user reaches the companion through the browser. Hugging Face and Tavily stay outside the system. The knowledge PDFs stay inside the agent container. Login is issued by RBAC, which is inside Wellnest, not an external identity provider. Turn traces stay in this system, in local Langfuse, so Langfuse is not drawn as an external system.
 
 ```mermaid
 C4Context
-title System context — Clinical Companion
+title System context — Wellnest
 Person(user, "End user", "Uses Open WebUI or the signed-in chat")
-System(companion, "Clinical Companion", "Refuses diagnosis and treatment. Answers from knowledge PDFs or allowed health sites")
+System(companion, "Wellnest", "Refuses diagnosis and treatment. Answers from knowledge PDFs or allowed health sites")
 System_Ext(hf, "Hugging Face Inference", "Scope check, the answer, and the safety check")
-System_Ext(tavily, "Tavily", "Health-site search when coverage is thin or missing")
+System_Ext(tavily, "Tavily", "Health-site search that complements a kept page, or answers when the book misses")
 Rel(user, companion, "Chats")
 Rel(companion, hf, "Completes text", "HTTPS")
 Rel(companion, tavily, "Searches", "HTTPS")
 ```
 
-![Clinical Companion — system context](./assets/c4-context.png)
+![Wellnest — system context](./assets/c4-context.png)
 
 **Lucidchart:** [edit](https://lucid.app/lucidchart/c43c377c-f1ff-4ab4-b476-242ce4b568d9/edit) · [view](https://lucid.app/lucidchart/c43c377c-f1ff-4ab4-b476-242ce4b568d9/view) · document `c43c377c-f1ff-4ab4-b476-242ce4b568d9`
 
 | Actor | Channel | Use |
 | --- | --- | --- |
-| End user | Web chat (Open WebUI, port 3000) | Ask about diet, exercise, sleep, nutrition, or habits |
+| End user | Web chat (Open WebUI, port 3000) | Ask about diet, exercise, sleep, nutrition, habits, the body, or what an illness is |
 | End user | Signed-in chat (Assistant UI, port 3003) | Sign in with username and password, then ask the same questions. Both role `user` and role `admin` reach this home |
 | End user | Web chat | Share weight in kilograms and height in centimeters or meters, and receive a BMI reading |
 | End user | Web chat | Greet the companion, or ask what it can do |
@@ -47,7 +47,7 @@ Rel(companion, tavily, "Searches", "HTTPS")
 | External system | Relationship |
 | --- | --- |
 | LLM inference (Hugging Face) | The scope check, the answer, and the safety check call the model. The content filter, a BMI reading, greetings, off-topic refusals, and a topic with no kept sources do not ask the model to write the reply |
-| Tavily | Called in code when knowledge coverage is thin or missing. Restricted to nih.gov, pubmed.ncbi.nlm.nih.gov, who.int, cdc.gov, medlineplus.gov, realfood.gov, and usda.gov. The snippet filter drops injection lines, doses, and medication sentences, and only surviving links are cited |
+| Tavily | Called in code to complement a kept book page, and again when the book keeps nothing. Restricted to nih.gov, pubmed.ncbi.nlm.nih.gov, who.int, cdc.gov, medlineplus.gov, realfood.gov, and usda.gov. The snippet filter drops injection lines, doses, and medication sentences, and only surviving links are cited |
 
 Open WebUI itself has `WEBUI_AUTH` off. It signs in to RBAC once at start and sends that JWT as `OPENAI_API_KEY`. The signed-in chat is a separate container. A person signs in there with a username and password, and that JWT is the owner of their threads.
 
@@ -55,7 +55,7 @@ Open WebUI itself has `WEBUI_AUTH` off. It signs in to RBAC once at start and se
 
 | | |
 |---|---|
-| **Project** | Clinical Companion |
+| **Project** | Wellnest |
 | **ID** | VB-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
 | **Version** | 1.2 |
@@ -102,7 +102,7 @@ flowchart TB
   worker -->|"Reads and writes"| lfdata
 ```
 
-![Clinical Companion — containers](./assets/c4-container.png)
+![Wellnest — containers](./assets/c4-container.png)
 
 The agent does not call RBAC on each chat request. Both services share `JWT_SECRET`. `/health` on the agent and on RBAC is public. `/v1/models` and `/v1/chat/completions` require a bearer token with `sub`, `role`, `permissions`, `exp`, and `iat`.
 
@@ -120,7 +120,7 @@ Threads and personal notes survive a reload and a restart of companion-graph. Th
 
 A human message that starts with `Please remember that ` stores the remainder for that user. The same text is not stored twice. A later chat for the same account can read the note. A chat for any other account cannot. The note is not a citation, and it does not turn a refusal or a no-evidence reply into a cited answer. User-memory middleware runs only on `make_companion_graph`.
 
-The transcript hides the evidence note (`Use only the evidence below.`) and the internal labels (`GREETING`, `IN_SCOPE`, `OUT_OF_SCOPE`, `SAFE`, `UNSAFE`). Those messages still reach the model. Web citations render as links. A book line such as `Dr. Carlos Jaramillo, Pilares, page 7` stays text, because it has no URL.
+The transcript hides the evidence note (`Use only the evidence below.`) and the internal labels (`GREETING`, `IN_SCOPE`, `OUT_OF_SCOPE`, `SAFE`, `UNSAFE`). Those messages still reach the model. A known PDF is cited as a Markdown link with its page. A filename that has no published URL stays text. Web citations render as links.
 
 RBAC admin (`clinical-companion-rbac-admin`, http://localhost:3002) is the console where the team manages users and roles. Its nginx proxies `/auth/`, `/users`, and `/roles` to RBAC.
 
@@ -128,14 +128,14 @@ RBAC admin (`clinical-companion-rbac-admin`, http://localhost:3002) is the conso
 
 | | |
 |---|---|
-| **Project** | Clinical Companion |
+| **Project** | Wellnest |
 | **ID** | VD-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
 | **Version** | 1.6 |
 | **View** | Information |
 | **Model** | Domain |
 
-An Open WebUI session owns an in-memory thread. A signed-in account owns durable chats and a personal-note namespace. Diagnosis, a dose, medication or treatment language, and a complete BMI reading stop in middleware before the model. A habit answer cites the source file and page, plus web links that survived the snippet filter. A refusal does not cite those sources. A question the knowledge PDFs and the allowed health sites do not cover gets a fixed reply and is not filled from model memory. A personal note is not a citation.
+An Open WebUI session owns an in-memory thread. A signed-in account owns durable chats and a personal-note namespace. Diagnosis, a dose, medication or treatment language, and a complete BMI reading stop in middleware before the model. A habit answer cites the document title, URL, and page, plus web links that survived the snippet filter. A refusal does not cite those sources. A question the knowledge PDFs and the allowed health sites do not cover gets a fixed reply and is not filled from model memory. A personal note is not a citation.
 
 ```mermaid
 classDiagram
@@ -204,7 +204,7 @@ Passage --> Knowledge : belongs to
 WebCitation --> WebSource : links
 ```
 
-![Clinical Companion — domain model](./assets/domain_model.png)
+![Wellnest — domain model](./assets/domain_model.png)
 
 | Concept | Owner | Holds |
 | --- | --- | --- |
@@ -216,7 +216,7 @@ WebCitation --> WebSource : links
 | Message | End user or the system | Chat transcript returned to `/v1/chat/completions` |
 | Knowledge | Companion | Every PDF in `agent/knowledge`, indexed into Weaviate collection `Pilares` before the agent is healthy |
 | Passage | Knowledge search | Source file, page number, and text. Up to four passages |
-| PageQuote | Companion agent | English answer plus a `### Reference` footer of source files and pages |
+| PageQuote | Companion agent | English answer plus a `### Reference` footer of document titles, URLs, and pages |
 | WebSource | Tavily | Title, URL, and snippet that survived the result filter |
 | WebCitation | Tavily guardrail | `### Sources` footer of markdown links for the sources that remain |
 | BmiReading | BmiTool | Value and category (`underweight`, and the bands above it) when kilograms and centimeters or meters are both present |
@@ -225,7 +225,7 @@ WebCitation --> WebSource : links
 
 | | |
 |---|---|
-| **Project** | Clinical Companion |
+| **Project** | Wellnest |
 | **ID** | VF-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
 | **Version** | 1.5 |
@@ -242,9 +242,9 @@ Container_Boundary(agent, "Agent") {
   Component(pii, "PII middleware", "PIIMiddleware", "Redacts email and phone. Masks credit cards. Input, output, and tool results")
   Component(scope, "Scope check", "before_model", "Greeting, in-scope health, or a fixed refusal")
   Component(book, "Knowledge search", "Weaviate", "Up to four passages tagged with source file and page, graded in code")
-  Component(web, "Web search", "Tavily", "Allowed health domains when coverage is thin or missing")
+  Component(web, "Web search", "Tavily", "Allowed health domains. Complements a kept page, and answers when the book misses")
   Component(tavilyGuard, "Snippet filter", "guard_tavily_results", "Drops injection lines, doses, and medication sentences")
-  Component(cite, "Citations", "after_agent", "Appends source files, pages, and kept web links only for a habit answer")
+  Component(cite, "Citations", "after_agent", "Appends document titles, URLs, pages, and kept web links only for a habit answer")
   Component(safety, "Safety check", "after_agent", "SAFE or UNSAFE. An unsafe reply becomes the habit boundary")
   Component(memory, "Session memory", "MemorySaver", "In-process checkpoint keyed by thread id")
 }
@@ -257,7 +257,7 @@ Rel(filter, pii, "Continues")
 Rel(pii, scope, "Redacted messages")
 Rel(scope, book, "In scope")
 Rel(scope, hf, "GREETING, IN_SCOPE, or OUT_OF_SCOPE")
-Rel(book, web, "Barely or miss")
+Rel(book, web, "Kept page or a miss")
 Rel(web, tavily, "include_domains")
 Rel(web, tavilyGuard, "Results")
 Rel(tavilyGuard, cite, "Kept links")
@@ -266,7 +266,7 @@ Rel(cite, safety, "Cited reply")
 Rel(safety, hf, "SAFE or UNSAFE")
 ```
 
-![Clinical Companion — components](./assets/c4-component.png)
+![Wellnest — components](./assets/c4-component.png)
 
 | Capability | Responsibility |
 | --- | --- |
@@ -276,14 +276,14 @@ Rel(safety, hf, "SAFE or UNSAFE")
 | Session memory | Keeps the thread in process. A missing `X-Session-Id` starts a new thread so a full history replay is not appended twice |
 | Content filter | Diagnosis language returns the fixed refusal. A dose, including "dosis" or a quantity such as "500 mg", medication, or treatment language returns the habit boundary and clears any stored citations. A complete height and weight returns the BMI reading. None of these call the model or search |
 | PII middleware | Redacts emails and phone numbers and masks credit cards on the user message, the tool results, and the assistant reply. URLs stay so source links remain |
-| Scope check | Greeting returns a fixed introduction. Diet, exercise, healthy habits, and related wellbeing continue. Anything else returns a fixed refusal and does not search |
-| Knowledge search | Vector search over every PDF in `agent/knowledge`. Returns up to four `{file}, page N:` passages with distance. Explained coverage answers from those passages only |
-| Web search | Runs only for barely or miss. Tavily is limited to the allowed health domains |
+| Scope check | Greeting returns a fixed introduction. Diet and nutrition, exercise and movement, sleep, healthy habits, the body, and what an illness or condition is continue. A health or body question continues even when the model says out of scope. Coding, news, and questions about the assistant return a fixed refusal and do not search |
+| Knowledge search | Vector search over every PDF in `agent/knowledge`. Returns up to four passages tagged with the source file and page. A passage is kept only when it answers the question. A bibliography is dropped. A page that does not name the asked condition, such as flu or Alzheimer, is dropped. Word overlap does not make that decision. If none are kept, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject is rewritten from that question only, and a rewrite that drops the condition is discarded |
+| Web search | Runs on the allowed health domains after the book look. A kept page is the base, and the web may add a fact the page does not already state. When the book keeps nothing, the web is the answer. Tavily is limited to those domains |
 | Snippet filter | Drops lines that try to override the agent and sentences that name a dose or a medication. Cites only sources that still have text |
-| Citations | Code appends the source file and page for each passage, plus the kept links, only when the reply is a habit answer. A fixed refusal, a BMI reading, or a model-written decline ("cannot provide medical advice", "recommend specific dosages", "consult a healthcare", "contact a clinician") is returned without Reference or Sources. A general-knowledge disclaimer is removed when sources were used. If knowledge misses and Tavily returns nothing usable, the reply says the topic is not covered |
+| Citations | Code appends the document title, URL, and page for each passage, plus the kept links, only when the reply is a habit answer. A fixed refusal, a BMI reading, or a model-written decline ("cannot provide medical advice", "recommend specific dosages", "consult a healthcare", "contact a clinician") is returned without Reference or Sources. A general-knowledge disclaimer is removed when sources were used. If knowledge misses and Tavily returns nothing usable, the reply says the topic is not covered |
 | Safety check | Asks the model for SAFE or UNSAFE. An unsafe reply is replaced with the habit boundary. Fixed refusals, the introduction, the not-covered reply, and BMI readings skip this call |
 | BMI tool | Reads kilograms and centimeters or meters from the question. Returns the value and category and stops |
-| Hugging Face LLM | Chat completions for the scope check, the evidence answer, and the safety check. Default model `Qwen/Qwen3-4B-Instruct-2507` |
+| Hugging Face LLM | Chat completions for the scope check, the relevance label, one query rewrite, the evidence answer, the groundedness check, and the safety check. Default model `Qwen/Qwen3-4B-Instruct-2507` |
 
 **This build:** retrieval and citations run in code, web search is limited to the allowed health sites, and there is no general-knowledge fallback. One BMI reading and the fixed refusals stay. Every PDF in `agent/knowledge` is indexed before the agent serves chat. A human review queue is later work. This diagram is the `/v1` path inside the agent container. User-memory middleware is only on `make_companion_graph`, which companion-graph loads. `/v1` still uses `MemorySaver` and does not write personal notes.
 
@@ -302,17 +302,24 @@ flowchart TD
   scope -->|greeting| intro[Fixed introduction]
   scope -->|out of scope| outside[Fixed out of scope]
   scope -->|in scope| search[Search knowledge PDFs]
-  search --> grade{Coverage}
-  grade -->|explained| bookOnly[PDF passages only]
-  grade -->|barely| both[PDF passages and filtered web]
-  grade -->|miss| webOnly[Filtered web only]
+  search --> grade{Pages that answer}
+  grade -->|yes| both[Book pages and filtered web]
+  grade -->|no| rewrite[Rewrite once]
+  rewrite --> searchAgain[Search the book again]
+  searchAgain --> gradeAgain{Pages that answer}
+  gradeAgain -->|yes| both
+  gradeAgain -->|no| webOnly[Filtered web only]
   webOnly --> covered{Any kept source}
   covered -->|no| notCovered[Topic not covered]
   covered -->|yes| webEvidence[Web evidence]
-  bookOnly --> answer[Answer only from this evidence]
-  both --> answer
+  both --> answer[Answer only this question]
   webEvidence --> answer
-  answer --> attach{Cite this reply}
+  answer --> grounded{Supported by the evidence}
+  grounded -->|yes| attach{Cite this reply}
+  grounded -->|no once| regen[Regenerate from the same evidence]
+  regen --> grounded2{Supported}
+  grounded2 -->|yes| attach
+  grounded2 -->|no| notCovered
   attach -->|fixed reply or a decline| plain[No sources]
   attach -->|habit answer| cited[Reference and Sources]
   plain --> safety[Safety check]
@@ -328,13 +335,13 @@ flowchart TD
   replaced --> reply
 ```
 
-![Clinical Companion — companion graph](./assets/companion-graph.png)
+![Wellnest — companion graph](./assets/companion-graph.png)
 
 A streaming chat sends "Reviewing your question…" before this graph runs, then clears that line when the reply is ready.
 
-The content filter, the scope check, the coverage grade, the snippet filter, the citation rule, and the safety check are the guardrails. Diagnosis stops with the fixed refusal. A dose, a medication request, or a treatment request stops with the habit boundary, and any citation block already stored for the thread is cleared. A greeting, an off-topic question, and a topic with no kept source also stop on a fixed reply and do not search further.
+The content filter, the scope check, the relevance grade, the one rewrite, the groundedness check, the snippet filter, the citation rule, and the safety check are the guardrails. Diagnosis stops with the fixed refusal. A dose, a medication request, or a treatment request stops with the habit boundary, and any citation block already stored for the thread is cleared. A greeting, an off-topic question, and a topic with no kept source also stop on a fixed reply and do not search further.
 
-An in-scope question is graded against the knowledge PDFs. Explained coverage answers from those passages only. Barely coverage adds a filtered search of the allowed health sites. A miss uses that web search alone, or the not-covered reply when nothing usable remains. The model then writes from that evidence message. It does not add facts from memory, name a medication, or state a dose.
+An in-scope question is graded by whether each page answers it. A bibliography, or a page that does not name the asked condition, is not book evidence. When a page is kept, the allowed health sites are also searched. The book is the base, and the web may add only a fact that page does not already state. Both can be cited. When none are relevant, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject, such as "What is a flu?", is not rewritten from the previous turn. The web is the answer only when the book keeps nothing. When that search also keeps nothing, the reply says the topic is not covered. The model then writes from the kept evidence for this question. It does not add facts from memory, name a medication, or state a dose. A draft that the evidence does not support is rewritten once from that same evidence. If the second wording is also unsupported, the reply is the not-covered sentence and it has no sources.
 
 Citations are attached after that draft and before the safety check. A habit answer gets `### Reference` and `### Sources`. A decline does not. If the safety check marks the reply unsafe, the whole message, sources included, is replaced with the habit boundary.
 
@@ -342,7 +349,7 @@ Citations are attached after that draft and before the safety check. A habit ans
 
 | | |
 |---|---|
-| **Project** | Clinical Companion |
+| **Project** | Wellnest |
 | **ID** | VA-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
 | **Version** | 1.4 |
@@ -393,7 +400,7 @@ flowchart LR
   lfworker --> lfdata
 ```
 
-![Clinical Companion — deployment](./assets/c4-deployment.png)
+![Wellnest — deployment](./assets/c4-deployment.png)
 
 | Node / zone | What runs |
 | --- | --- |
