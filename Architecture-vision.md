@@ -1,6 +1,6 @@
 # Architecture vision
 
-Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-15.
+Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-22.
 
 The companion is a LangChain agent inside the agent container. Middleware runs first. A keyword filter refuses diagnosis and treatment, and a complete BMI reading stops before the model. Other messages are classified. A greeting or a question that is not about health gets a fixed reply and does not search. Diet, exercise, sleep, habits, the body, and what an illness is stay in scope even when the scope model says otherwise. An in-scope question searches the knowledge PDFs. A page is kept when it answers the question. A bibliography, or a page that does not name the asked condition, is not kept. If none are kept, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject is not rewritten from the previous turn. The allowed health sites are searched both to complement a kept page and when the book keeps nothing. The model writes from that evidence and answers only the current question. An unsupported draft is replaced once from the same evidence, or the reply becomes the not-covered sentence. Code appends the document title, its URL, the page, and the kept links. PII is redacted on the way in and on the way out. A safety check reviews the final reply.
 
@@ -42,7 +42,7 @@ Rel(companion, tavily, "Searches", "HTTPS")
 | End user | Web chat | Share weight in kilograms and height in centimeters or meters, and receive a BMI reading |
 | End user | Web chat | Greet the companion, or ask what it can do |
 | End user | Web chat | Request a diagnosis, a medication, or a treatment plan. The companion refuses |
-| Team | RBAC admin (port 3002) | Create and manage users and roles |
+| Team | RBAC admin (port 3002) | Create and manage users and roles, and manage knowledge PDFs on Resources. Indexed off leaves a file on disk and out of answers. Delete asks for confirmation before the file is removed |
 
 | External system | Relationship |
 | --- | --- |
@@ -84,12 +84,13 @@ flowchart TB
   end
   user -->|"Uses"| ui
   user -->|"Signs in and chats"| assistant
-  team -->|"Manages users"| admin
+  team -->|"Manages users and knowledge"| admin
   ui -->|"POST /v1"| agent
   ui -->|"Login at start"| rbac
   assistant -->|"POST /auth/login"| rbac
   assistant -->|"LangGraph API"| cgraph
   admin -->|"Users and roles"| rbac
+  admin -->|"Knowledge catalog"| agent
   cgraph -->|"Reads and writes"| state
   rbac -->|"Reads and writes"| db
   agent -->|"chat"| hf
@@ -106,7 +107,7 @@ flowchart TB
 
 The agent does not call RBAC on each chat request. Both services share `JWT_SECRET`. `/health` on the agent and on RBAC is public. `/v1/models` and `/v1/chat/completions` require a bearer token with `sub`, `role`, `permissions`, `exp`, and `iat`.
 
-The agent waits until the knowledge index container has exited successfully and until Langfuse web is healthy. The index container embeds every PDF in `agent/knowledge` into Weaviate, and skips that work when the stored fingerprint still matches. The team opens the trace UI at http://localhost:3001. Open WebUI uses one admin JWT, so the Langfuse user is that JWT `sub`. The session id is `X-Session-Id`, or a new thread id when that header is absent.
+The agent waits until the knowledge index container has exited successfully and until Langfuse web is healthy. The index container embeds the included PDFs in `agent/knowledge` into Weaviate, and skips that work when the stored fingerprint still matches. A file with Indexed off stays on disk and is left out of that set. The team opens the trace UI at http://localhost:3001. Open WebUI uses one admin JWT, so the Langfuse user is that JWT `sub`. The session id is `X-Session-Id`, or a new thread id when that header is absent.
 
 `HF_TOKEN`, `JWT_SECRET`, `ADMIN_PASSWORD`, `TAVILY_API_KEY`, and the Langfuse values (`LANGFUSE_NEXTAUTH_SECRET`, `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `LANGFUSE_POSTGRES_PASSWORD`, `LANGFUSE_CLICKHOUSE_PASSWORD`, `LANGFUSE_REDIS_AUTH`, `LANGFUSE_MINIO_ROOT_PASSWORD`, `LANGFUSE_INIT_PROJECT_PUBLIC_KEY`, `LANGFUSE_INIT_PROJECT_SECRET_KEY`, and `LANGFUSE_INIT_USER_PASSWORD`) come from `.env`. No model weights are stored in the agent image. The assistant-ui image does not contain `JWT_SECRET`.
 
@@ -120,9 +121,11 @@ Threads and personal notes survive a reload and a restart of companion-graph. Th
 
 A human message that starts with `Please remember that ` stores the remainder for that user. The same text is not stored twice. A later chat for the same account can read the note. A chat for any other account cannot. The note is not a citation, and it does not turn a refusal or a no-evidence reply into a cited answer. User-memory middleware runs only on `make_companion_graph`.
 
+The first signed-in chat can ask seven optional questions, one at a time: age, weight, height, sleeping hours, meals per day, diet type, and a condition that should change suggestions. Each answer is stored for that account. A skip stores nothing for that question. Finishing or skipping the set once is enough, and deleting a memory does not ask again. Later habit replies on the signed-in chat can use those answers as context. They are not search text, not citations, and not visible to Open WebUI. The sidebar names a finished introduction `Health introduction`, and names a later habit question from that question. Untitled chats stay off the sidebar. The person can open Memories, keep an item, or delete it.
+
 The transcript hides the evidence note (`Use only the evidence below.`) and the internal labels (`GREETING`, `IN_SCOPE`, `OUT_OF_SCOPE`, `SAFE`, `UNSAFE`). Those messages still reach the model. A known PDF is cited as a Markdown link with its page. A filename that has no published URL stays text. Web citations render as links.
 
-RBAC admin (`clinical-companion-rbac-admin`, http://localhost:3002) is the console where the team manages users and roles. Its nginx proxies `/auth/`, `/users`, and `/roles` to RBAC.
+RBAC admin (`clinical-companion-rbac-admin`, http://localhost:3002) is the console where the team manages users, roles, and knowledge resources. Its nginx proxies `/auth/`, `/users`, and `/roles` to RBAC and proxies `/api/knowledge/` and `/knowledge/files/` to the agent. The agent returns a knowledge PDF only after the signed-in admin token is valid. The agent, the index, and companion-graph read and write that same folder. Indexed choices and edited citation titles and URLs live on volume `knowledge-inclusion` and apply to both chats. An admin can upload a PDF when adding or editing a resource. Delete asks for confirmation, then removes the file from the folder and from answers.
 
 ## Domain
 
@@ -214,7 +217,7 @@ WebCitation --> WebSource : links
 | Session | Companion | `threadId` for the in-memory checkpointer on `/v1`. Open WebUI may send `X-Session-Id`. Without it, each completion uses a new thread |
 | Query | End user | The latest human message |
 | Message | End user or the system | Chat transcript returned to `/v1/chat/completions` |
-| Knowledge | Companion | Every PDF in `agent/knowledge`, indexed into Weaviate collection `Pilares` before the agent is healthy |
+| Knowledge | Companion | PDFs in `agent/knowledge` whose Indexed choice is on, indexed into Weaviate collection `Pilares` before the agent is healthy. Indexed off keeps the file on disk and out of retrieval |
 | Passage | Knowledge search | Source file, page number, and text. Up to four passages |
 | PageQuote | Companion agent | English answer plus a `### Reference` footer of document titles, URLs, and pages |
 | WebSource | Tavily | Title, URL, and snippet that survived the result filter |
@@ -277,7 +280,7 @@ Rel(safety, hf, "SAFE or UNSAFE")
 | Content filter | Diagnosis language returns the fixed refusal. A dose, including "dosis" or a quantity such as "500 mg", medication, or treatment language returns the habit boundary and clears any stored citations. A complete height and weight returns the BMI reading. None of these call the model or search |
 | PII middleware | Redacts emails and phone numbers and masks credit cards on the user message, the tool results, and the assistant reply. URLs stay so source links remain |
 | Scope check | Greeting returns a fixed introduction. Diet and nutrition, exercise and movement, sleep, healthy habits, the body, and what an illness or condition is continue. A health or body question continues even when the model says out of scope. Coding, news, and questions about the assistant return a fixed refusal and do not search |
-| Knowledge search | Vector search over every PDF in `agent/knowledge`. Returns up to four passages tagged with the source file and page. A passage is kept only when it answers the question. A bibliography is dropped. A page that does not name the asked condition, such as flu or Alzheimer, is dropped. Word overlap does not make that decision. If none are kept, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject is rewritten from that question only, and a rewrite that drops the condition is discarded |
+| Knowledge search | Vector search over included PDFs in `agent/knowledge`. Returns up to four passages tagged with the source file and page. A passage is kept only when it answers the question. A bibliography is dropped. A page that does not name the asked condition, such as flu or Alzheimer, is dropped. Word overlap does not make that decision. If none are kept, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject is rewritten from that question only, and a rewrite that drops the condition is discarded. A file with Indexed off is not in this collection |
 | Web search | Runs on the allowed health domains after the book look. A kept page is the base, and the web may add a fact the page does not already state. When the book keeps nothing, the web is the answer. Tavily is limited to those domains |
 | Snippet filter | Drops lines that try to override the agent and sentences that name a dose or a medication. Cites only sources that still have text |
 | Citations | Code appends the document title, URL, and page for each passage, plus the kept links, only when the reply is a habit answer. A fixed refusal, a BMI reading, or a model-written decline ("cannot provide medical advice", "recommend specific dosages", "consult a healthcare", "contact a clinician") is returned without Reference or Sources. A general-knowledge disclaimer is removed when sources were used. If knowledge misses and Tavily returns nothing usable, the reply says the topic is not covered |
@@ -285,7 +288,7 @@ Rel(safety, hf, "SAFE or UNSAFE")
 | BMI tool | Reads kilograms and centimeters or meters from the question. Returns the value and category and stops |
 | Hugging Face LLM | Chat completions for the scope check, the relevance label, one query rewrite, the evidence answer, the groundedness check, and the safety check. Default model `Qwen/Qwen3-4B-Instruct-2507` |
 
-**This build:** retrieval and citations run in code, web search is limited to the allowed health sites, and there is no general-knowledge fallback. One BMI reading and the fixed refusals stay. Every PDF in `agent/knowledge` is indexed before the agent serves chat. A human review queue is later work. This diagram is the `/v1` path inside the agent container. User-memory middleware is only on `make_companion_graph`, which companion-graph loads. `/v1` still uses `MemorySaver` and does not write personal notes.
+**This build:** retrieval and citations run in code, web search is limited to the allowed health sites, and there is no general-knowledge fallback. One BMI reading and the fixed refusals stay. Included PDFs in `agent/knowledge` are indexed before the agent serves chat. A human review queue is later work. This diagram is the `/v1` path inside the agent container. User-memory middleware is only on `make_companion_graph`, which companion-graph loads. `/v1` still uses `MemorySaver` and does not write personal notes.
 
 ### Guardrails and reasoning
 
@@ -388,6 +391,7 @@ flowchart LR
   assistant -->|"HTTP /api"| cgraph
   assistant -->|"HTTP /auth"| rbac
   adminui -->|"HTTP /users and /roles"| rbac
+  adminui -->|"HTTP /api/knowledge"| agent
   cgraph -->|"file"| state
   rbac -->|"file"| db
   agent -->|"HTTPS"| llm
@@ -407,12 +411,13 @@ flowchart LR
 | User browser | Open WebUI at port 3000, the signed-in chat at port 3003, and the RBAC admin console at port 3002 |
 | Docker host, Open WebUI (`clinical-companion-ui`, host port 3000) | Chat UI. Depends on a healthy agent and a healthy RBAC. Its chats are not rows in the signed-in sidebar |
 | Docker host, Assistant UI (`clinical-companion-assistant-ui`, host port 3003) | Signed-in chat. Depends on a healthy RBAC and a healthy companion-graph. The image has no `JWT_SECRET` |
-| Docker host, RBAC admin (`clinical-companion-rbac-admin`, host port 3002) | Users and roles. Depends on a healthy RBAC |
+| Docker host, RBAC admin (`clinical-companion-rbac-admin`, host port 3002) | Users, roles, and Resources. Depends on a healthy RBAC and a healthy agent. Serves knowledge PDFs from a read-only mount of the shared knowledge folder |
 | Docker host, Companion graph (`clinical-companion-companion-graph`, host port 2024) | LangGraph API for the signed-in chat. Same agent image. Writes checkpoints and personal notes on `companion-state` |
-| Docker host, Agent index (`clinical-companion-agent-index`) | Indexes every PDF in `agent/knowledge` into Weaviate once per corpus, then exits. A matching fingerprint skips the embed |
+| Docker host, Agent index (`clinical-companion-agent-index`) | Indexes included PDFs in the shared `agent/knowledge` folder into Weaviate once per corpus, then exits. A matching fingerprint skips the embed |
 | Docker host, Agent (`clinical-companion-agent`, host port 8000) | FastAPI, the LangGraph companion, in-memory session state, and the knowledge PDFs. Starts after the index container exits and checks that index again before `/health` succeeds. Waits until Langfuse web is healthy |
 | Docker host, RBAC (`clinical-companion-rbac`, host port 8001) | Identity service. Seeds the admin user into sqlite on `rbac-data` |
 | Docker host, Companion state (`companion-state`) | `/data/checkpoints.sqlite` and `/data/memories.sqlite`. Not the Langfuse Postgres |
+| Docker host, Knowledge inclusion (`knowledge-inclusion`) | `disabled.json` of PDFs left out of `Pilares`, and `sources.json` of citation titles and URLs edited on Resources. Shared by the agent, the index, and companion-graph |
 | Docker host, Langfuse web (`clinical-companion-langfuse`, host port 3001) | Trace UI. The team opens http://localhost:3001. Open WebUI uses one admin JWT, so the Langfuse user is that JWT `sub`. The session id is `X-Session-Id`, or a new thread id when that header is absent |
 | Docker host, Langfuse worker (`clinical-companion-langfuse-worker`) | Writes queued traces. No host port |
 | Docker host, Langfuse data | Postgres, ClickHouse, Redis, and MinIO volumes. Not published on the host |
