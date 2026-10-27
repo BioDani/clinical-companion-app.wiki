@@ -1,8 +1,8 @@
 # Architecture vision
 
-Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-22.
+Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-24.
 
-The companion is a LangChain agent inside the agent container. Middleware runs first. A keyword filter refuses diagnosis and treatment, and a complete BMI reading stops before the model. Other messages are classified. A greeting or a question that is not about health gets a fixed reply and does not search. Diet, exercise, sleep, habits, the body, and what an illness is stay in scope even when the scope model says otherwise. An in-scope question searches the knowledge PDFs. A page is kept when it answers the question. A bibliography, or a page that does not name the asked condition, is not kept. If none are kept, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject is not rewritten from the previous turn. The allowed health sites are searched both to complement a kept page and when the book keeps nothing. The model writes from that evidence and answers only the current question. An unsupported draft is replaced once from the same evidence, or the reply becomes the not-covered sentence. Code appends the document title, its URL, the page, and the kept links. PII is redacted on the way in and on the way out. A safety check reviews the final reply.
+The companion is a LangChain agent inside the agent container. Middleware runs first. A keyword filter refuses diagnosis and treatment, and a complete BMI reading stops before the model. Other messages are classified. A greeting or a question that is not about health gets a fixed reply and does not search. Diet, exercise, sleep, habits, the body, and what an illness is stay in scope even when the scope model says otherwise. An in-scope question searches the knowledge PDFs. A page is kept when it answers the question. A bibliography, or a page that does not name the asked condition, is not kept. If none are kept, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject is not rewritten from the previous turn. The allowed health sites are searched only when both book looks keep nothing. The model writes from that evidence and answers only the current question. An unsupported draft is replaced once from the same evidence, or the reply becomes the not-covered sentence. Code appends the document title, its URL, the page, and the kept links. PII is redacted on the way in and on the way out. A safety check reviews the final reply.
 
 C4 diagrams below are the context, container, and component views. The graph flowchart is the code-level path. Mermaid in this page is the source. PNGs in `assets/` are the figures. The context view also has a Lucidchart board. There is no Figma file for this wiki.
 
@@ -25,7 +25,7 @@ title System context — Wellnest
 Person(user, "End user", "Uses Open WebUI or the signed-in chat")
 System(companion, "Wellnest", "Refuses diagnosis and treatment. Answers from knowledge PDFs or allowed health sites")
 System_Ext(hf, "Hugging Face Inference", "Scope check, the answer, and the safety check")
-System_Ext(tavily, "Tavily", "Health-site search that complements a kept page, or answers when the book misses")
+System_Ext(tavily, "Tavily", "Health-site search that answers only when both book looks miss")
 Rel(user, companion, "Chats")
 Rel(companion, hf, "Completes text", "HTTPS")
 Rel(companion, tavily, "Searches", "HTTPS")
@@ -47,7 +47,7 @@ Rel(companion, tavily, "Searches", "HTTPS")
 | External system | Relationship |
 | --- | --- |
 | LLM inference (Hugging Face) | The scope check, the answer, and the safety check call the model. The content filter, a BMI reading, greetings, off-topic refusals, and a topic with no kept sources do not ask the model to write the reply |
-| Tavily | Called in code to complement a kept book page, and again when the book keeps nothing. Restricted to nih.gov, pubmed.ncbi.nlm.nih.gov, who.int, cdc.gov, medlineplus.gov, realfood.gov, and usda.gov. The snippet filter drops injection lines, doses, and medication sentences, and only surviving links are cited |
+| Tavily | Called in code only when both book looks keep nothing. Restricted to nih.gov, pubmed.ncbi.nlm.nih.gov, who.int, cdc.gov, medlineplus.gov, realfood.gov, and usda.gov. The snippet filter drops injection lines, doses, and medication sentences, and only surviving links are cited |
 
 Open WebUI itself has `WEBUI_AUTH` off. It signs in to RBAC once at start and sends that JWT as `OPENAI_API_KEY`. The signed-in chat is a separate container. A person signs in there with a username and password, and that JWT is the owner of their threads.
 
@@ -245,7 +245,7 @@ Container_Boundary(agent, "Agent") {
   Component(pii, "PII middleware", "PIIMiddleware", "Redacts email and phone. Masks credit cards. Input, output, and tool results")
   Component(scope, "Scope check", "before_model", "Greeting, in-scope health, or a fixed refusal")
   Component(book, "Knowledge search", "Weaviate", "Up to four passages tagged with source file and page, graded in code")
-  Component(web, "Web search", "Tavily", "Allowed health domains. Complements a kept page, and answers when the book misses")
+  Component(web, "Web search", "Tavily", "Allowed health domains. Answers only when both book looks miss")
   Component(tavilyGuard, "Snippet filter", "guard_tavily_results", "Drops injection lines, doses, and medication sentences")
   Component(cite, "Citations", "after_agent", "Appends document titles, URLs, pages, and kept web links only for a habit answer")
   Component(safety, "Safety check", "after_agent", "SAFE or UNSAFE. An unsafe reply becomes the habit boundary")
@@ -260,7 +260,7 @@ Rel(filter, pii, "Continues")
 Rel(pii, scope, "Redacted messages")
 Rel(scope, book, "In scope")
 Rel(scope, hf, "GREETING, IN_SCOPE, or OUT_OF_SCOPE")
-Rel(book, web, "Kept page or a miss")
+Rel(book, web, "Both looks miss")
 Rel(web, tavily, "include_domains")
 Rel(web, tavilyGuard, "Results")
 Rel(tavilyGuard, cite, "Kept links")
@@ -281,7 +281,7 @@ Rel(safety, hf, "SAFE or UNSAFE")
 | PII middleware | Redacts emails and phone numbers and masks credit cards on the user message, the tool results, and the assistant reply. URLs stay so source links remain |
 | Scope check | Greeting returns a fixed introduction. Diet and nutrition, exercise and movement, sleep, healthy habits, the body, and what an illness or condition is continue. A health or body question continues even when the model says out of scope. Coding, news, and questions about the assistant return a fixed refusal and do not search |
 | Knowledge search | Vector search over included PDFs in `agent/knowledge`. Returns up to four passages tagged with the source file and page. A passage is kept only when it answers the question. A bibliography is dropped. A page that does not name the asked condition, such as flu or Alzheimer, is dropped. Word overlap does not make that decision. If none are kept, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject is rewritten from that question only, and a rewrite that drops the condition is discarded. A file with Indexed off is not in this collection |
-| Web search | Runs on the allowed health domains after the book look. A kept page is the base, and the web may add a fact the page does not already state. When the book keeps nothing, the web is the answer. Tavily is limited to those domains |
+| Web search | Runs on the allowed health domains only after both book looks keep nothing. A kept page is the whole answer, and the web is not called. When the book keeps nothing, the web is the answer. Tavily is limited to those domains |
 | Snippet filter | Drops lines that try to override the agent and sentences that name a dose or a medication. Cites only sources that still have text |
 | Citations | Code appends the document title, URL, and page for each passage, plus the kept links, only when the reply is a habit answer. A fixed refusal, a BMI reading, or a model-written decline ("cannot provide medical advice", "recommend specific dosages", "consult a healthcare", "contact a clinician") is returned without Reference or Sources. A general-knowledge disclaimer is removed when sources were used. If knowledge misses and Tavily returns nothing usable, the reply says the topic is not covered |
 | Safety check | Asks the model for SAFE or UNSAFE. An unsafe reply is replaced with the habit boundary. Fixed refusals, the introduction, the not-covered reply, and BMI readings skip this call |
@@ -306,16 +306,16 @@ flowchart TD
   scope -->|out of scope| outside[Fixed out of scope]
   scope -->|in scope| search[Search knowledge PDFs]
   search --> grade{Pages that answer}
-  grade -->|yes| both[Book pages and filtered web]
+  grade -->|yes| bookEvidence[Book pages only]
   grade -->|no| rewrite[Rewrite once]
   rewrite --> searchAgain[Search the book again]
   searchAgain --> gradeAgain{Pages that answer}
-  gradeAgain -->|yes| both
+  gradeAgain -->|yes| bookEvidence
   gradeAgain -->|no| webOnly[Filtered web only]
   webOnly --> covered{Any kept source}
   covered -->|no| notCovered[Topic not covered]
   covered -->|yes| webEvidence[Web evidence]
-  both --> answer[Answer only this question]
+  bookEvidence --> answer[Answer only this question]
   webEvidence --> answer
   answer --> grounded{Supported by the evidence}
   grounded -->|yes| attach{Cite this reply}
@@ -344,9 +344,9 @@ A streaming chat sends "Reviewing your question…" before this graph runs, then
 
 The content filter, the scope check, the relevance grade, the one rewrite, the groundedness check, the snippet filter, the citation rule, and the safety check are the guardrails. Diagnosis stops with the fixed refusal. A dose, a medication request, or a treatment request stops with the habit boundary, and any citation block already stored for the thread is cleared. A greeting, an off-topic question, and a topic with no kept source also stop on a fixed reply and do not search further.
 
-An in-scope question is graded by whether each page answers it. A bibliography, or a page that does not name the asked condition, is not book evidence. When a page is kept, the allowed health sites are also searched. The book is the base, and the web may add only a fact that page does not already state. Both can be cited. When none are relevant, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject, such as "What is a flu?", is not rewritten from the previous turn. The web is the answer only when the book keeps nothing. When that search also keeps nothing, the reply says the topic is not covered. The model then writes from the kept evidence for this question. It does not add facts from memory, name a medication, or state a dose. A draft that the evidence does not support is rewritten once from that same evidence. If the second wording is also unsupported, the reply is the not-covered sentence and it has no sources.
+An in-scope question is graded by whether each page answers it. A bibliography, or a page that does not name the asked condition, is not book evidence. When a page is kept, the reply is written from that page and the allowed health sites are not searched. When none are relevant, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject, such as "What is a flu?", is not rewritten from the previous turn. The web runs only when that second look also keeps nothing. When that search also keeps nothing, the reply says the topic is not covered. The model then writes from the kept evidence for this question. It does not add facts from memory, name a medication, or state a dose. A draft that the evidence does not support is rewritten once from that same evidence. If the second wording is also unsupported, the reply is the not-covered sentence and it has no sources.
 
-Citations are attached after that draft and before the safety check. A habit answer gets `### Reference` and `### Sources`. A decline does not. If the safety check marks the reply unsafe, the whole message, sources included, is replaced with the habit boundary.
+Citations are attached after that draft and before the safety check. A book answer gets `### Reference`. A health-site answer gets `### Sources`. A reply does not cite both for the same question. A decline does not. If the safety check marks the reply unsafe, the whole message, sources included, is replaced with the habit boundary.
 
 ## Deployment
 
