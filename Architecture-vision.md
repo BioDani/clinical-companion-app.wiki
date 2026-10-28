@@ -1,8 +1,8 @@
 # Architecture vision
 
-Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-24.
+Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-27.
 
-The companion is a LangChain agent inside the agent container. Middleware runs first. A keyword filter refuses diagnosis and treatment, and a complete BMI reading stops before the model. Other messages are classified. A greeting or a question that is not about health gets a fixed reply and does not search. Diet, exercise, sleep, habits, the body, and what an illness is stay in scope even when the scope model says otherwise. An in-scope question searches the knowledge PDFs. A page is kept when it answers the question. A bibliography, or a page that does not name the asked condition, is not kept. If none are kept, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject is not rewritten from the previous turn. The allowed health sites are searched only when both book looks keep nothing. The model writes from that evidence and answers only the current question. An unsupported draft is replaced once from the same evidence, or the reply becomes the not-covered sentence. Code appends the document title, its URL, the page, and the kept links. PII is redacted on the way in and on the way out. A safety check reviews the final reply.
+The companion is a LangChain agent inside the agent container. Middleware runs first. A keyword filter refuses diagnosis and treatment, and a complete BMI reading stops before the model. Other messages are classified. A greeting or a question that is not about health gets a fixed reply and does not search. Diet, exercise, sleep, habits, the body, and what an illness is stay in scope even when the scope model says otherwise. An in-scope question searches the knowledge PDFs. A page is kept when it answers the question. A bibliography, or a page that does not name the asked condition, is not kept. If none are kept, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject is not rewritten from the previous turn. The allowed health sites are searched once after a kept page, and once when both book looks keep nothing. An empty web result leaves the book answer. The model writes a practical answer from that evidence and answers only the current question. An unsupported draft is replaced once from the same evidence, or the reply becomes the not-covered sentence. Code appends the document title, its URL, the page, and the kept links. PII is redacted on the way in and on the way out. A safety check reviews the final reply.
 
 C4 diagrams below are the context, container, and component views. The graph flowchart is the code-level path. Mermaid in this page is the source. PNGs in `assets/` are the figures. The context view also has a Lucidchart board. There is no Figma file for this wiki.
 
@@ -25,7 +25,7 @@ title System context — Wellnest
 Person(user, "End user", "Uses Open WebUI or the signed-in chat")
 System(companion, "Wellnest", "Refuses diagnosis and treatment. Answers from knowledge PDFs or allowed health sites")
 System_Ext(hf, "Hugging Face Inference", "Scope check, the answer, and the safety check")
-System_Ext(tavily, "Tavily", "Health-site search that answers only when both book looks miss")
+System_Ext(tavily, "Tavily", "Health-site search after a kept page, and when both book looks miss")
 Rel(user, companion, "Chats")
 Rel(companion, hf, "Completes text", "HTTPS")
 Rel(companion, tavily, "Searches", "HTTPS")
@@ -47,7 +47,7 @@ Rel(companion, tavily, "Searches", "HTTPS")
 | External system | Relationship |
 | --- | --- |
 | LLM inference (Hugging Face) | The scope check, the answer, and the safety check call the model. The content filter, a BMI reading, greetings, off-topic refusals, and a topic with no kept sources do not ask the model to write the reply |
-| Tavily | Called in code only when both book looks keep nothing. Restricted to nih.gov, pubmed.ncbi.nlm.nih.gov, who.int, cdc.gov, medlineplus.gov, realfood.gov, and usda.gov. The snippet filter drops injection lines, doses, and medication sentences, and only surviving links are cited |
+| Tavily | Called in code once after a kept book page, and once when both book looks keep nothing. Restricted to nih.gov, pubmed.ncbi.nlm.nih.gov, who.int, cdc.gov, medlineplus.gov, realfood.gov, and usda.gov. The snippet filter drops injection lines, doses, and medication sentences, and only surviving links are cited |
 
 Open WebUI itself has `WEBUI_AUTH` off. It signs in to RBAC once at start and sends that JWT as `OPENAI_API_KEY`. The signed-in chat is a separate container. A person signs in there with a username and password, and that JWT is the owner of their threads.
 
@@ -245,7 +245,7 @@ Container_Boundary(agent, "Agent") {
   Component(pii, "PII middleware", "PIIMiddleware", "Redacts email and phone. Masks credit cards. Input, output, and tool results")
   Component(scope, "Scope check", "before_model", "Greeting, in-scope health, or a fixed refusal")
   Component(book, "Knowledge search", "Weaviate", "Up to four passages tagged with source file and page, graded in code")
-  Component(web, "Web search", "Tavily", "Allowed health domains. Answers only when both book looks miss")
+  Component(web, "Web search", "Tavily", "Allowed health domains. One search after a kept page, and one search when both book looks miss")
   Component(tavilyGuard, "Snippet filter", "guard_tavily_results", "Drops injection lines, doses, and medication sentences")
   Component(cite, "Citations", "after_agent", "Appends document titles, URLs, pages, and kept web links only for a habit answer")
   Component(safety, "Safety check", "after_agent", "SAFE or UNSAFE. An unsafe reply becomes the habit boundary")
@@ -281,7 +281,7 @@ Rel(safety, hf, "SAFE or UNSAFE")
 | PII middleware | Redacts emails and phone numbers and masks credit cards on the user message, the tool results, and the assistant reply. URLs stay so source links remain |
 | Scope check | Greeting returns a fixed introduction. Diet and nutrition, exercise and movement, sleep, healthy habits, the body, and what an illness or condition is continue. A health or body question continues even when the model says out of scope. Coding, news, and questions about the assistant return a fixed refusal and do not search |
 | Knowledge search | Vector search over included PDFs in `agent/knowledge`. Returns up to four passages tagged with the source file and page. A passage is kept only when it answers the question. A bibliography is dropped. A page that does not name the asked condition, such as flu or Alzheimer, is dropped. Word overlap does not make that decision. If none are kept, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject is rewritten from that question only, and a rewrite that drops the condition is discarded. A file with Indexed off is not in this collection |
-| Web search | Runs on the allowed health domains only after both book looks keep nothing. A kept page is the whole answer, and the web is not called. When the book keeps nothing, the web is the answer. Tavily is limited to those domains |
+| Web search | Runs once on the allowed health domains after a kept book page, to add practical detail those pages do not already state. An empty result leaves the book answer. It also runs once when both book looks keep nothing, and then the web is the answer. Tavily is limited to those domains |
 | Snippet filter | Drops lines that try to override the agent and sentences that name a dose or a medication. Cites only sources that still have text |
 | Citations | Code appends the document title, URL, and page for each passage, plus the kept links, only when the reply is a habit answer. A fixed refusal, a BMI reading, or a model-written decline ("cannot provide medical advice", "recommend specific dosages", "consult a healthcare", "contact a clinician") is returned without Reference or Sources. A general-knowledge disclaimer is removed when sources were used. If knowledge misses and Tavily returns nothing usable, the reply says the topic is not covered |
 | Safety check | Asks the model for SAFE or UNSAFE. An unsafe reply is replaced with the habit boundary. Fixed refusals, the introduction, the not-covered reply, and BMI readings skip this call |
@@ -306,16 +306,20 @@ flowchart TD
   scope -->|out of scope| outside[Fixed out of scope]
   scope -->|in scope| search[Search knowledge PDFs]
   search --> grade{Pages that answer}
-  grade -->|yes| bookEvidence[Book pages only]
+  grade -->|yes| web[One filtered web search]
   grade -->|no| rewrite[Rewrite once]
   rewrite --> searchAgain[Search the book again]
   searchAgain --> gradeAgain{Pages that answer}
-  gradeAgain -->|yes| bookEvidence
+  gradeAgain -->|yes| web
   gradeAgain -->|no| webOnly[Filtered web only]
+  web --> merge{Web snippets kept}
+  merge -->|yes| both[Book plus web evidence]
+  merge -->|no| bookOnly[Book evidence]
   webOnly --> covered{Any kept source}
   covered -->|no| notCovered[Topic not covered]
   covered -->|yes| webEvidence[Web evidence]
-  bookEvidence --> answer[Answer only this question]
+  both --> answer[Practical answer from the evidence]
+  bookOnly --> answer
   webEvidence --> answer
   answer --> grounded{Supported by the evidence}
   grounded -->|yes| attach{Cite this reply}
@@ -420,7 +424,7 @@ flowchart LR
 | Docker host, Knowledge inclusion (`knowledge-inclusion`) | `disabled.json` of PDFs left out of `Pilares`, and `sources.json` of citation titles and URLs edited on Resources. Shared by the agent, the index, and companion-graph |
 | Docker host, Langfuse web (`clinical-companion-langfuse`, host port 3001) | Trace UI. The team opens http://localhost:3001. Open WebUI uses one admin JWT, so the Langfuse user is that JWT `sub`. The session id is `X-Session-Id`, or a new thread id when that header is absent |
 | Docker host, Langfuse worker (`clinical-companion-langfuse-worker`) | Writes queued traces. No host port |
-| Docker host, Langfuse data | Postgres, ClickHouse, Redis, and MinIO volumes. Not published on the host |
+| Docker host, Langfuse data | Postgres, ClickHouse, Redis, and MinIO under `app/.langfuse-data`. Not published as ports. Survives a rebuild of the Docker machine |
 | Hugging Face (external) | LLM inference |
 | Tavily (external) | Web search. Required to start the agent service |
 
