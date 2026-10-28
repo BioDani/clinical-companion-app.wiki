@@ -2,7 +2,7 @@
 
 Base documentation for **Wellnest**.
 
-**Team:** Daniel Tejada, Elizeth Castellanos, John Guerrero. The running stack is the Docker Compose project in `FinalProject/app`: Open WebUI, the signed-in chat, the LangGraph agent, RBAC, the RBAC admin console, and local Langfuse.
+**Team:** Daniel Tejada, Elizeth Castellanos, John Guerrero. The running stack is the Docker Compose project in `FinalProject/app`: Open WebUI, the signed-in chat, the LangGraph agent, companion-graph, RBAC, the RBAC admin console, Weaviate, and local Langfuse when the `langfuse` profile is set.
 
 ## Start here
 

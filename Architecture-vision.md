@@ -1,6 +1,6 @@
 # Architecture vision
 
-Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-27.
+Who uses the running companion, which containers and components exist, and where they run. This version matches `FinalProject/app` as of 2026-10-28.
 
 The companion is a LangChain agent inside the agent container. Middleware runs first. A keyword filter refuses diagnosis and treatment, and a complete BMI reading stops before the model. Other messages are classified. A greeting or a question that is not about health gets a fixed reply and does not search. Diet, exercise, sleep, habits, the body, and what an illness is stay in scope even when the scope model says otherwise. An in-scope question searches the knowledge PDFs. A page is kept when it answers the question. A bibliography, or a page that does not name the asked condition, is not kept. If none are kept, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject is not rewritten from the previous turn. The allowed health sites are searched once after a kept page, and once when both book looks keep nothing. An empty web result leaves the book answer. The model writes a practical answer from that evidence and answers only the current question. An unsupported draft is replaced once from the same evidence, or the reply becomes the not-covered sentence. Code appends the document title, its URL, the page, and the kept links. PII is redacted on the way in and on the way out. A safety check reviews the final reply.
 
@@ -58,7 +58,7 @@ Open WebUI itself has `WEBUI_AUTH` off. It signs in to RBAC once at start and se
 | **Project** | Wellnest |
 | **ID** | VB-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **View** | C4 — Container |
 | **Model** | Containers |
 
@@ -75,10 +75,13 @@ flowchart TB
     admin["RBAC admin\nport 3002"]
     agent["Agent\nport 8000\nin-memory threads"]
     cgraph["Companion graph\nport 2024"]
+    index["Agent index\nthen exits"]
+    weaviate[("Weaviate\nport 8080\nPilares")]
+    inclusion[("Knowledge inclusion")]
     rbac["RBAC\nport 8001"]
     db[("Identity store\nrbac-data")]
     state[("Companion state\ncheckpoints and notes")]
-    langfuse["Langfuse\nport 3001"]
+    langfuse["Langfuse\nport 3001\nprofile langfuse"]
     worker["Langfuse worker"]
     lfdata[("Trace store")]
   end
@@ -91,6 +94,12 @@ flowchart TB
   assistant -->|"LangGraph API"| cgraph
   admin -->|"Users and roles"| rbac
   admin -->|"Knowledge catalog"| agent
+  index -->|"Embeds included PDFs"| weaviate
+  agent -->|"Searches"| weaviate
+  cgraph -->|"Searches"| weaviate
+  index -->|"Reads"| inclusion
+  agent -->|"Reads"| inclusion
+  cgraph -->|"Reads"| inclusion
   cgraph -->|"Reads and writes"| state
   rbac -->|"Reads and writes"| db
   agent -->|"chat"| hf
@@ -107,7 +116,7 @@ flowchart TB
 
 The agent does not call RBAC on each chat request. Both services share `JWT_SECRET`. `/health` on the agent and on RBAC is public. `/v1/models` and `/v1/chat/completions` require a bearer token with `sub`, `role`, `permissions`, `exp`, and `iat`.
 
-The agent waits until the knowledge index container has exited successfully and until Langfuse web is healthy. The index container embeds the included PDFs in `agent/knowledge` into Weaviate, and skips that work when the stored fingerprint still matches. A file with Indexed off stays on disk and is left out of that set. The team opens the trace UI at http://localhost:3001. Open WebUI uses one admin JWT, so the Langfuse user is that JWT `sub`. The session id is `X-Session-Id`, or a new thread id when that header is absent.
+The agent and companion-graph wait until Weaviate is healthy and until the knowledge index container has exited successfully. With the `langfuse` Compose profile they also wait until Langfuse web is healthy. Without that profile they do not send traces. The index container embeds the included PDFs in `agent/knowledge` into Weaviate, and skips that work when the stored fingerprint still matches. A file with Indexed off stays on disk and is left out of that set. The team opens the trace UI at http://localhost:3001. Open WebUI uses one admin JWT, so the Langfuse user is that JWT `sub`. The session id is `X-Session-Id`, or a new thread id when that header is absent.
 
 `HF_TOKEN`, `JWT_SECRET`, `ADMIN_PASSWORD`, `TAVILY_API_KEY`, and the Langfuse values (`LANGFUSE_NEXTAUTH_SECRET`, `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `LANGFUSE_POSTGRES_PASSWORD`, `LANGFUSE_CLICKHOUSE_PASSWORD`, `LANGFUSE_REDIS_AUTH`, `LANGFUSE_MINIO_ROOT_PASSWORD`, `LANGFUSE_INIT_PROJECT_PUBLIC_KEY`, `LANGFUSE_INIT_PROJECT_SECRET_KEY`, and `LANGFUSE_INIT_USER_PASSWORD`) come from `.env`. No model weights are stored in the agent image. The assistant-ui image does not contain `JWT_SECRET`.
 
@@ -231,7 +240,7 @@ WebCitation --> WebSource : links
 | **Project** | Wellnest |
 | **ID** | VF-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.5 |
+| **Version** | 1.6 |
 | **View** | C4 — Component |
 | **Model** | Components inside the agent container |
 
@@ -260,7 +269,7 @@ Rel(filter, pii, "Continues")
 Rel(pii, scope, "Redacted messages")
 Rel(scope, book, "In scope")
 Rel(scope, hf, "GREETING, IN_SCOPE, or OUT_OF_SCOPE")
-Rel(book, web, "Both looks miss")
+Rel(book, web, "Kept page, or both looks miss")
 Rel(web, tavily, "include_domains")
 Rel(web, tavilyGuard, "Results")
 Rel(tavilyGuard, cite, "Kept links")
@@ -348,9 +357,9 @@ A streaming chat sends "Reviewing your question…" before this graph runs, then
 
 The content filter, the scope check, the relevance grade, the one rewrite, the groundedness check, the snippet filter, the citation rule, and the safety check are the guardrails. Diagnosis stops with the fixed refusal. A dose, a medication request, or a treatment request stops with the habit boundary, and any citation block already stored for the thread is cleared. A greeting, an off-topic question, and a topic with no kept source also stop on a fixed reply and do not search further.
 
-An in-scope question is graded by whether each page answers it. A bibliography, or a page that does not name the asked condition, is not book evidence. When a page is kept, the reply is written from that page and the allowed health sites are not searched. When none are relevant, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject, such as "What is a flu?", is not rewritten from the previous turn. The web runs only when that second look also keeps nothing. When that search also keeps nothing, the reply says the topic is not covered. The model then writes from the kept evidence for this question. It does not add facts from memory, name a medication, or state a dose. A draft that the evidence does not support is rewritten once from that same evidence. If the second wording is also unsupported, the reply is the not-covered sentence and it has no sources.
+An in-scope question is graded by whether each page answers it. A bibliography, or a page that does not name the asked condition, is not book evidence. When a page is kept, that page is the base and the allowed health sites are searched once. The model may add a web fact only when the kept pages do not already state it. An empty web result leaves the book answer. When none are relevant, a short follow-up is rewritten once from the conversation and the book is searched again. A question that names its own subject, such as "What is a flu?", is rewritten from that question only. The web also runs once when that second look keeps nothing. When that search also keeps nothing, the reply says the topic is not covered. The model then writes from the kept evidence for this question. It does not add facts from memory, name a medication, or state a dose. A draft that the evidence does not support is rewritten once from that same evidence. If the second wording is also unsupported, the reply is the not-covered sentence and it has no sources.
 
-Citations are attached after that draft and before the safety check. A book answer gets `### Reference`. A health-site answer gets `### Sources`. A reply does not cite both for the same question. A decline does not. If the safety check marks the reply unsafe, the whole message, sources included, is replaced with the habit boundary.
+Citations are attached after that draft and before the safety check. A kept book page gets `### Reference`. Kept health-site links get `### Sources`. A habit answer includes both when a page was kept and the web search kept links. A web-only answer has Sources and no Reference. A decline has neither. If the safety check marks the reply unsafe, the whole message, sources included, is replaced with the habit boundary.
 
 ## Deployment
 
@@ -359,7 +368,7 @@ Citations are attached after that draft and before the safety check. A book answ
 | **Project** | Wellnest |
 | **ID** | VA-001 |
 | **Authors** | Daniel Tejada, Elizeth Castellanos, John Guerrero |
-| **Version** | 1.4 |
+| **Version** | 1.5 |
 | **View** | C4 — Deployment |
 | **Model** | Deployment |
 
@@ -378,6 +387,9 @@ flowchart LR
     adminui["rbac-admin"]
     agent["agent\nport 8000"]
     cgraph["companion-graph\nport 2024"]
+    index["agent-index"]
+    weaviate[("weaviate\nport 8080")]
+    inclusion[("knowledge-inclusion")]
     rbac["rbac\nport 8001"]
     db[("rbac-data")]
     state[("companion-state")]
@@ -396,6 +408,12 @@ flowchart LR
   assistant -->|"HTTP /auth"| rbac
   adminui -->|"HTTP /users and /roles"| rbac
   adminui -->|"HTTP /api/knowledge"| agent
+  index -->|"HTTP"| weaviate
+  agent -->|"HTTP"| weaviate
+  cgraph -->|"HTTP"| weaviate
+  index -->|"file"| inclusion
+  agent -->|"file"| inclusion
+  cgraph -->|"file"| inclusion
   cgraph -->|"file"| state
   rbac -->|"file"| db
   agent -->|"HTTPS"| llm
@@ -416,9 +434,10 @@ flowchart LR
 | Docker host, Open WebUI (`clinical-companion-ui`, host port 3000) | Chat UI. Depends on a healthy agent and a healthy RBAC. Its chats are not rows in the signed-in sidebar |
 | Docker host, Assistant UI (`clinical-companion-assistant-ui`, host port 3003) | Signed-in chat. Depends on a healthy RBAC and a healthy companion-graph. The image has no `JWT_SECRET` |
 | Docker host, RBAC admin (`clinical-companion-rbac-admin`, host port 3002) | Users, roles, and Resources. Depends on a healthy RBAC and a healthy agent. Serves knowledge PDFs from a read-only mount of the shared knowledge folder |
-| Docker host, Companion graph (`clinical-companion-companion-graph`, host port 2024) | LangGraph API for the signed-in chat. Same agent image. Writes checkpoints and personal notes on `companion-state` |
+| Docker host, Companion graph (`clinical-companion-companion-graph`, host port 2024) | LangGraph API for the signed-in chat. Same agent image. Starts after Weaviate is healthy and the index container exits. Writes checkpoints and personal notes on `companion-state` |
 | Docker host, Agent index (`clinical-companion-agent-index`) | Indexes included PDFs in the shared `agent/knowledge` folder into Weaviate once per corpus, then exits. A matching fingerprint skips the embed |
-| Docker host, Agent (`clinical-companion-agent`, host port 8000) | FastAPI, the LangGraph companion, in-memory session state, and the knowledge PDFs. Starts after the index container exits and checks that index again before `/health` succeeds. Waits until Langfuse web is healthy |
+| Docker host, Weaviate (`clinical-companion-weaviate`, host ports 8080 and 50051) | Vector store for collection `Pilares` on volume `weaviate_data`. The index writes it. The agent and companion-graph search it |
+| Docker host, Agent (`clinical-companion-agent`, host port 8000) | FastAPI, the LangGraph companion, in-memory session state, and the knowledge PDFs. Starts after Weaviate is healthy and the index container exits, and checks that index again before `/health` succeeds. With the `langfuse` profile, also waits until Langfuse web is healthy |
 | Docker host, RBAC (`clinical-companion-rbac`, host port 8001) | Identity service. Seeds the admin user into sqlite on `rbac-data` |
 | Docker host, Companion state (`companion-state`) | `/data/checkpoints.sqlite` and `/data/memories.sqlite`. Not the Langfuse Postgres |
 | Docker host, Knowledge inclusion (`knowledge-inclusion`) | `disabled.json` of PDFs left out of `Pilares`, and `sources.json` of citation titles and URLs edited on Resources. Shared by the agent, the index, and companion-graph |
