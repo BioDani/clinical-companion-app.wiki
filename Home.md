@@ -2,7 +2,19 @@
 
 Base documentation for **Wellnest**.
 
-**Team:** Daniel Tejada, Elizeth Castellanos, John Guerrero. The running stack is the Docker Compose project in `FinalProject/app`: Open WebUI, the signed-in chat, the LangGraph agent, companion-graph, RBAC, the RBAC admin console, Weaviate, and local Langfuse when the `langfuse` profile is set.
+The running stack is the Docker Compose project in `FinalProject/app`: Open WebUI, the signed-in chat, the LangGraph agent, companion-graph, RBAC, the RBAC admin console, Weaviate, and local Langfuse when the `langfuse` profile is set.
+
+## Team
+
+**Team number and name:** Team 4
+
+**Business case in one sentence:** Wellnest gives people everyday guidance on diet, exercise, and healthy habits that is personalized, cited from curated sources, and clearly informational rather than medical care.
+
+| Name | Role | LinkedIn |
+| --- | --- | --- |
+| Elizeth Castellanos | Developer, Project manager | [elizeth-castellanos](https://www.linkedin.com/in/elizeth-castellanos/) |
+| Daniel Tejada | Developer, Data Engineer | [dtejadah](https://www.linkedin.com/in/dtejadah/) |
+| John Guerrero | Developer, Architect | [ingjohnguerrero](https://www.linkedin.com/in/ingjohnguerrero) |
 
 ## Start here
 
